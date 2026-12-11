@@ -1,6 +1,6 @@
 // OTC messages
 // Times are in google.protobuf.Timestamp since Unix Epoch on January 1st, 1970
-// Each change in this protocol increases webapi_1.proto version.
+// Each change in this protocol increases webapi_2.proto version.
 
 syntax = "proto2";
 
@@ -14,76 +14,65 @@ import "google/protobuf/timestamp.proto";
 //// Client to OTC/WebAPI messages
 
 // Client messages.
+//
+// Prerequisites: client must have OTC related entitlements (contributor ids)
+// to get information or perform a request.
+//
+// Response: OtcReport.
 message OtcRequest
 {
   // Request identifier.
   optional string request_id = 1;
 
   // OTC instances subscription.
-  // Number of simultaneous requests with subscription for updates is limited,
-  // 1 by default.
   optional OtcInstancesSubscription otc_instances_subscription = 2;
 
   // Hedge books subscription.
-  // Number of simultaneous requests with subscription for updates is limited,
-  // 1 per OTC instance by default.
   optional HedgeBooksSubscription hedge_books_subscription = 3;
 
   // Hedge book details subscription.
-  // Request rate is limited, 1000 requests per 100 seconds by default.
-  // Number of simultaneous requests in processing is limited, 100 by default.
-  // Number of simultaneous requests with subscription for updates is limited,
-  // 1000 by default.
   optional HedgeBookDetailsSubscription hedge_book_details_subscription = 4;
 
   // Offset hedge balance request.
-  // Request rate is limited, 100 requests per 100 seconds by default.
   optional OffsetHedgeBalanceRequest offset_hedge_balance_request = 5;
 
   // Change OTC state request.
-  // Request rate is limited, 10 requests per 100 seconds by default.
   optional ChangeOtcStateRequest change_otc_state_request = 6;
 
   // Fill cash order request.
-  // Request rate is limited, 1000 requests per 100 seconds by default.
   optional FillCashOrderRequest fill_cash_order_request = 7;
 
   // Archive hedge balance details request.
   optional ArchiveHedgeBalanceDetailsRequest archive_hedge_balance_details_request = 8;
 
   // Request balance item links for specific item.
-  // Request rate is limited, 100 requests per 100 seconds by default.
   optional BalanceItemsLinksRequest balance_items_links_request = 9;
 
-  // TailManagement configuration subscription.
-  // Number of simultaneous requests with subscription for updates is limited,
-  // 1 by default.
   // Deprecated. Use tail_management_configuration_subscription_2 instead.
-  optional TailManagementConfigurationSubscription tail_management_configuration_subscription = 10 [deprecated = true];
+  optional TailManagementConfigurationSubscription tail_management_configuration_subscription = 10 [deprecated = true];  
+
+  // TailManagement configuration subscription.
+  optional TailManagementConfigurationSubscription2 tail_management_configuration_subscription_2 = 14;
 
   // Request to update tail management configuration.
-  // Request rate is limited, 10 requests per 100 seconds by default.
   optional UpdateTailManagementConfiguration update_tail_management_configuration = 11;
 
   // Request to get tail management configuration as string in ATDL format.
-  // Request rate is limited, 10 requests per 100 seconds by default.
   optional RequestTailManagementConfigurationMetadata request_tail_management_configuration_metadata = 12;
-
-  // TailManagement configuration subscription.
-  // Number of simultaneous requests with subscription for updates is limited,
-  // 1 by default.
-  optional TailManagementConfigurationSubscription2 tail_management_configuration_subscription_2 = 14;
 
   reserved 13;
   reserved "reset_custom_basis_request";
 }
 
 // OTC/WebAPI responses.
+//
+// Request: OtcRequest.
 message OtcReport
 {
   enum StatusCode
   {
-    /// success codes (0 - 100)
+    /// success codes (0 - 99)
+
     STATUS_CODE_SUCCESS = 0;
 
     // Request is processed and subscription is established.
@@ -96,12 +85,14 @@ message OtcReport
     STATUS_CODE_UPDATE = 3;
 
     // Currently subscription is disconnected because of communication issues.
-    // NOTE: Clients should not resubscribe in this case, the server will
+    //
+    // Note: Clients should not resubscribe in this case, the server will
     // restore subscription with sending STATUS_CODE_SUBSCRIBED status once
     // communication issues are resolved.
     STATUS_CODE_DISCONNECTED = 4;
 
     //// failure codes (100+)
+
     // General failure.
     STATUS_CODE_FAILURE = 101;
 
@@ -161,18 +152,17 @@ message OtcReport
   // Balance item links for requested item.
   optional BalanceItemsLinksResult balance_items_links_result = 11;
 
-  // Tail management configuration report.
   // Deprecated. Replaced by tail_management_configuration_report_2.
   optional TailManagementConfigurationReport tail_management_configuration_report = 12 [deprecated = true];
+
+  // Tail management configuration report.
+  optional TailManagementConfigurationReport2 tail_management_configuration_report_2 = 16;
 
   // Tail management metadata in ATDL format as string.
   optional TailManagementConfigurationMetadata tail_management_configuration_metadata = 13;
 
   // Update tail management configuration result.
   optional UpdateTailManagementConfigurationResult update_tail_management_configuration_result = 14;
-
-  // Tail management configuration report.
-  optional TailManagementConfigurationReport2 tail_management_configuration_report_2 = 16;
 
   reserved 15;
   reserved "reset_custom_basis_result";
@@ -197,20 +187,26 @@ enum InstanceState
 // Hedge balance key.
 message HedgeBalanceKey
 {
-  // Hedge Account ID in CQG trade routing system.
+  // Hedge Account ID in the CQG trade routing system.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 1;
 
-  // Server side contract id.
+  // Server side contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 2;
 
   // Reserved for internal use.
   extensions 100 to 199;
 }
 
-// Contract group key. It's not necessarily same as ContractMetadata.instrument_group_name.
+// Contract group key. It's not necessarily the same as ContractMetadata.instrument_group_name.
 message GroupKey
 {
-  // Hedge Account ID in CQG trade routing system.
+  // Hedge Account ID in the CQG trade routing system.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 1;
 
   // Group name.
@@ -218,6 +214,10 @@ message GroupKey
 }
 
 // OTC instances subscription.
+//
+// Limits: The number of simultaneous requests with subscription for updates is 1 per connection by default.
+//
+// Response: OtcInstancesReport.
 message OtcInstancesSubscription
 {
   // If set to true - subscribe to changes, if false - drop subscription.
@@ -225,6 +225,8 @@ message OtcInstancesSubscription
 }
 
 // OTC instances report.
+//
+// Request: OtcInstancesSubscription.
 message OtcInstancesReport
 {
   repeated OtcInstanceState otc_instance_states = 1;
@@ -240,32 +242,40 @@ message OtcInstanceState
   optional string name = 2;
 
   // OTC instance state.
-  // This field is associated with InstanceState enum type.
+  // This field is associated with the InstanceState enum type.
   optional uint32 state = 3;
 }
 
 // Hedge books subscription.
+//
+// Limits: The number of simultaneous requests with subscription for updates is 1 per OTC instance per connection by default.
+//
+// Response: HedgeBooksReport.
 message HedgeBooksSubscription
 {
   // If set to true - subscribe to changes, if false - drop subscription.
   optional bool subscribe = 1 [default = true];
 
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 2;
 }
 
 // Hedge books report.
+//
+// Request: HedgeBooksSubscription.
 message HedgeBooksReport
 {
   // True if this is a snapshot (all previously known data about this hedge
   // book should be cleaned).
-  // All updates will be postponed until full snapshot is sent.
+  // All updates will be postponed until a full snapshot is sent.
   // False used for incremental updates.
   // Snapshot will be sent only once after subscription. May be sent in multiple
   // parts. Each part will have this field set to true. False by default.
   optional bool is_snapshot = 1;
 
-  // If true - then this message mean last part of multi-parted snapshot.
+  // If true - then this message means last part of multi-parted snapshot.
   optional bool is_last_part = 2;
 
   // Hedge balance details.
@@ -278,13 +288,45 @@ message HedgeBooksReport
   repeated GroupBalanceDetails group_balance_details = 5;
 }
 
+// Type of Tail Management Configuration used for a specific HedgeBalance key.
+enum TailManagementConfigurationType
+{
+  // Unspecified value.
+  TAIL_MANAGEMENT_CONFIGURATION_TYPE_UNSPECIFIED = 0;
+
+  // Contract Tail Management configuration.
+  TAIL_MANAGEMENT_CONFIGURATION_TYPE_CONTRACT = 1;
+
+  // Commodity Tail Management configuration.
+  TAIL_MANAGEMENT_CONFIGURATION_TYPE_COMMODITY = 2;
+}
+
+// Source of the Tail Management Configuration used for a specific HedgeBalance key.
+enum TailManagementConfigurationSource
+{
+  // Unspecified value.
+  TAIL_MANAGEMENT_CONFIGURATION_SOURCE_UNSPECIFIED = 0;
+
+  // TM configuration for this specific key.
+  TAIL_MANAGEMENT_CONFIGURATION_SOURCE_KEY = 1;
+
+  // TM configuration taken from account configuration.
+  TAIL_MANAGEMENT_CONFIGURATION_SOURCE_ACCOUNT = 2;
+
+  // TM configuration taken from customer default configuration.
+  TAIL_MANAGEMENT_CONFIGURATION_SOURCE_CUSTOMER_DEFAULT = 3;
+
+  // TM configuration taken from engine default configuration.
+  TAIL_MANAGEMENT_CONFIGURATION_SOURCE_DEFAULT = 4;
+}
+
 message HedgeBalanceDetails
 {
   // Hedge balance key.
   optional HedgeBalanceKey hedge_balance_key = 1;
 
-  // Deleted flag is used in updates when entity is removed.
-  // Only hedge_balance_key will be provided in this case.
+  // Deleted flag is used in updates when the entity is removed.
+  // Only the hedge_balance_key will be provided in this case.
   optional bool deleted = 2;
 
   // Current hedge balance in units. If missing - hedge balance is not changed
@@ -295,14 +337,33 @@ message HedgeBalanceDetails
   // If missing - pending balance is not changed since last update.
   optional cqg.Decimal pending_balance = 4;
 
-  // Full contract symbol.
+  // Full contract symbol in CQG dialect.
   optional string contract_symbol = 5;
 
   // Name of units for balance values in this message.
   optional shared_1.Text units_name = 6;
 
-  // Contract group name, e.g. commodity.
+  // Contract group name, e.g., commodity.
   optional string contract_group_name = 7;
+
+  // Full contract symbol in the dialect.
+  //
+  // Can be empty string. E.g., if user_session_2.Logon.dialect_id is "0" (which means default, CQG dialect)
+  // or no available dialect metadata.
+  // Use 'contract_symbol' in this case.
+  optional string dialect_contract_symbol = 8;
+
+  // TM configuration type.
+  optional TailManagementConfigurationType tm_configuration_type = 9;
+
+  // TM configuration source.
+  optional TailManagementConfigurationSource tm_configuration_source = 10;
+
+  // Whether auto-hedging for this balance is suspended.
+  optional bool suspended = 11;
+
+  // Reason, why balance has been suspended.
+  optional string suspended_reason = 12;
 }
 
 message GroupBalanceDetails
@@ -311,7 +372,7 @@ message GroupBalanceDetails
   optional GroupKey group_key = 1;
 
   // Deleted flag is used in updates when entity is removed.
-  // Only group_key will be provided in this case.
+  // Only the group_key will be provided in this case.
   optional bool deleted = 2;
 
   // Current hedge balance in units. If missing - hedge balance is not changed
@@ -323,12 +384,22 @@ message GroupBalanceDetails
 }
 
 // Hedge book details subscription.
+//
+// Limits:
+//
+// 1. The request rate is 1000 requests per 100 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 100 per session by default.
+// 3. The number of simultaneous requests with subscription for updates is 1000 per session by default.
+//
+// Response: HedgeBookDetailsReport.
 message HedgeBookDetailsSubscription
 {
   // If set to true - subscribe to changes, if false - drop subscription.
   optional bool subscribe = 1 [default = true];
 
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 2;
 
   // Hedge balance key.
@@ -344,6 +415,8 @@ message HedgeBookDetailsSubscription
 }
 
 // Hedge book details report.
+//
+// Request: HedgeBookDetailsSubscription.
 message HedgeBookDetailsReport
 {
   // True if this is a snapshot (all previously known data about this hedge book
@@ -353,7 +426,7 @@ message HedgeBookDetailsReport
   // parts. Each part will have this field set to true. False by default.
   optional bool is_snapshot = 1;
 
-  // If true - then this message mean last part of multi-parted snapshot.
+  // If true - then this message means last part of multi-parted snapshot.
   optional bool is_last_part = 2;
 
   // List of balance items: Cash, Hedge and BalanceOffset
@@ -376,7 +449,7 @@ message BalanceItemKey
     BALANCE_OFFSET = 3;
   }
 
-  // For CASH_ORDER and HEDGE_ORDER - Order ID assigned by server to originally placed order.
+  // For CASH_ORDER and HEDGE_ORDER - Order ID assigned by the server to originally placed order.
   // For BALANCE_OFFSET - Offset ID assigned by OTC.
   optional string item_id = 1;
 
@@ -390,8 +463,8 @@ message BalanceItem
   // Unique identifier for each BalanceItem
   optional BalanceItemKey item_key = 1;
 
-  // Deleted flag is used in updates when entity is removed.
-  // Only chain_order_id will be provided in this case.
+  // Deleted flag is used in updates when the entity is removed.
+  // Only the chain_order_id will be provided in this case.
   optional bool deleted = 2;
 
   // Time when order placed or balance offset initiated.
@@ -403,7 +476,7 @@ message BalanceItem
   // Quantity open for further execution in units.
   optional cqg.Decimal open_units = 5;
 
-  // Name of units for order size values in this message
+  // Name of units for the order size values in this message
   optional shared_1.Text units_name = 6;
 
   // Trader name initiated balance offset.
@@ -414,7 +487,9 @@ message BalanceItem
   // Used for BALANCE_OFFSET and if specified in OffsetHedgeBalanceRequest.
   optional string comment = 8;
 
-  // Server side contract id.
+  // Server side contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 9;
 
   // Reserved for internal use.
@@ -424,8 +499,8 @@ message BalanceItem
 // Balance items link details.
 message BalanceItemsLink
 {
-  // Deleted flag is used in updates when entity is removed.
-  // Only first_item_key and second_item_key will be provided in this case.
+  // Deleted flag is used in updates when the entity is removed.
+  // Only the first_item_key and second_item_key will be provided in this case.
   optional bool deleted = 1;
 
   // Time when link created.
@@ -451,9 +526,15 @@ message BalanceItemsLink
 }
 
 // Offset hedge balance request.
+//
+// Limits: The request rate is 100 requests per 100 seconds per session by default.
+//
+// Response: OffsetHedgeBalanceResult.
 message OffsetHedgeBalanceRequest
 {
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 1;
 
   // Hedge balance key.
@@ -473,12 +554,18 @@ message OffsetHedgeBalanceRequest
 }
 
 // Offset hedge balance result.
+//
+// Request: OffsetHedgeBalanceRequest.
 message OffsetHedgeBalanceResult
 {
 }
 
 // Change OTC state request.
 // Shall provide OTC instance ID.
+//
+// Limits: The request rate is 10 requests per 100 seconds per session by default.
+//
+// Response: ChangeOtcStateResult.
 message ChangeOtcStateRequest
 {
   enum Action
@@ -492,7 +579,9 @@ message ChangeOtcStateRequest
     ACTION_SUSPEND = 1;
   }
 
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 1;
 
   // New OTC instance state.
@@ -501,24 +590,37 @@ message ChangeOtcStateRequest
 }
 
 // Change OTC state result.
+//
+// Request: ChangeOtcStateRequest.
 message ChangeOtcStateResult
 {
 }
 
 // Fill cash order request.
+//
+// Limits: The request rate is 1000 requests per 100 seconds per session by default.
+//
+// Response: FillCashOrderResult.
 message FillCashOrderRequest
 {
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 1;
 
-  // Order ID assigned by server to originally placed order.
-  // See order_2.OrderStatus.chain_order_id.
+  // Order ID assigned by the server to originally placed order.
+  //
+  // Source: order_2.OrderStatus.chain_order_id.
   optional string chain_order_id = 2;
 
-  // Account ID in CQG trade routing system associated with the order.
+  // Account ID in the CQG trade routing system associated with the order.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 3;
 
-  // Server side contract id of the contract for the order.
+  // The server side contract ID of the contract for the order.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id, or order_2.Order.contract_id.
   optional uint32 contract_id = 4;
 
   // Optional fill quantity in lots. Set this field only for partial fills.
@@ -528,7 +630,7 @@ message FillCashOrderRequest
   // Fill price. May be omitted to fill limit order at order's price.
   optional sint64 scaled_fill_price = 6;
 
-  // OTC contributor id involved into the order fill processing.
+  // The OTC contributor ID involved in the order fill processing.
   optional string contributor_id = 7;
 
   // Reserved for internal use.
@@ -536,21 +638,31 @@ message FillCashOrderRequest
 }
 
 // Fill cash order result.
+//
+// Request: FillCashOrderRequest.
 message FillCashOrderResult
 {
 }
 
 // Archive hedge balance details request.
+//
+// Limits: The request rate is 100 requests per 100 seconds per session by default.
+//
+// Response: ArchiveHedgeBalanceDetailsResult.
 message ArchiveHedgeBalanceDetailsRequest
 {
   // Hedge balance key.
   optional HedgeBalanceKey hedge_balance_key = 1;
 
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 2;
 }
 
 // Archive hedge balance details response.
+//
+// Request: ArchiveHedgeBalanceDetailsRequest.
 message ArchiveHedgeBalanceDetailsResult
 {
 }
@@ -558,8 +670,8 @@ message ArchiveHedgeBalanceDetailsResult
 // Hedge balance details, marked as archived.
 message ArchivedHedgeBalanceDetails
 {
-  // Deleted flag is used in updates when entity is removed.
-  // Only archive_id will be provided in this case.
+  // Deleted flag is used in updates when the entity is removed.
+  // Only the archive_id will be provided in this case.
   optional bool deleted = 1;
 
   // Unique identifier of archived hedge balance and its details; generated by OTC.
@@ -574,19 +686,29 @@ message ArchivedHedgeBalanceDetails
 }
 
 // Request balance item links for specific item.
+//
+// Limits: The request rate is 100 requests per 100 seconds per session by default.
+//
+// Response: BalanceItemsLinksResult.
 message BalanceItemsLinksRequest
 {
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 1;
 
-  // For CASH_ORDER and HEDGE_ORDER - Order ID assigned by server to originally placed order.
+  // For CASH_ORDER and HEDGE_ORDER - Order ID assigned by the server to originally placed order.
   // For BALANCE_OFFSET - Offset ID assigned by OTC.
   optional string item_id = 2;
 
-  // Order Account ID in CQG trade routing system.
+  // Order Account ID in the CQG trade routing system.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 3;
 
-  // Server side item contract id.
+  // Server side item contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 4;
 
   // Reserved for internal use.
@@ -594,6 +716,8 @@ message BalanceItemsLinksRequest
 }
 
 // Balance item links for requested item.
+//
+// Request: BalanceItemsLinksRequest.
 message BalanceItemsLinksResult
 {
   // All balance items for provided links.
@@ -603,36 +727,16 @@ message BalanceItemsLinksResult
   repeated BalanceItemsLink items_links = 2;
 }
 
-// Update tail management configuration result.
-message UpdateTailManagementConfigurationResult
-{
-}
-
-// Subscribe on Tail Management Configuration updates.
-// Deprecated. Use TailManagementConfigurationSubscription2 instead.
-message TailManagementConfigurationSubscription
-{
-  // If set to true - subscribe to changes, if false - drop subscription.
-  optional bool subscribe = 1 [default = true];
-
-  // OTC instance id.
-  optional uint32 otc_instance_id = 2;
-}
-
-// Subscribe on Tail Management Configuration updates.
-message TailManagementConfigurationSubscription2
-{
-  // If set to true - subscribe to changes, if false - drop subscription.
-  optional bool subscribe = 1 [default = true];
-
-  // OTC instance id.
-  optional uint32 otc_instance_id = 2;
-}
-
-// Request to update Tail Management Configuration.
+// Request to update the Tail Management Configuration.
+//
+// Limits: The request rate is 10 requests per 100 seconds per session by default.
+//
+// Response: UpdateTailManagementConfigurationResult.
 message UpdateTailManagementConfiguration
 {
-  // OTC instance id.
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
   optional uint32 otc_instance_id = 1;
 
   // New tail management configuration.
@@ -642,26 +746,51 @@ message UpdateTailManagementConfiguration
   repeated GroupTailManagementConfiguration group_tail_management_configurations = 3;
 }
 
-// Message sent to subscribers about Tail Management Configuration change.
+// Update the tail management configuration result.
+//
+// Request: UpdateTailManagementConfiguration.
+message UpdateTailManagementConfigurationResult
+{
+}
+
+// Deprecated. Use TailManagementConfigurationSubscription2 instead.
+message TailManagementConfigurationSubscription
+{
+  optional bool subscribe = 1 [default = true];
+
+  optional uint32 otc_instance_id = 2;
+}
+
 // Deprecated. TailManagementConfigurationReport2 will be used instead for TailManagementConfigurationSubscription2.
 message TailManagementConfigurationReport
 {
-  // True if this is a snapshot (all previously known configuration data
-  // about this contract and account should be cleaned).
-  // False used for incremental updates.
-  // Snapshot will be sent only once after subscription. May be sent in multiple
-  // parts. Each part will have this field set to true. False by default.
   optional bool is_snapshot = 1;
 
-  // If true - then this message means last part of multi-parted snapshot.
   optional bool is_last_part = 2;
 
-  // Contract level tail management configurations set by customer.
   repeated TailManagementConfiguration tail_management_configurations = 3;
 }
 
-// Message sent to subscribers about Tail Management Configuration change.
+// Subscribe on Tail Management Configuration updates.
+//
+// Limits: The number of simultaneous requests with subscription for updates is 1 per connection by default.
+//
+// Response: TailManagementConfigurationReport2.
+message TailManagementConfigurationSubscription2
+{
+  // If set to true - subscribe to changes, if false - drop subscription.
+  optional bool subscribe = 1 [default = true];
+
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
+  optional uint32 otc_instance_id = 2;
+}
+
+// Message sent to subscribers about the Tail Management Configuration change.
 // If configuration on group level is overridden, configuration on symbol level is ignored.
+//
+// Request: TailManagementConfigurationSubscription2.
 message TailManagementConfigurationReport2
 {
   // True if this is a snapshot (all previously known configuration data
@@ -685,22 +814,6 @@ message TailManagementConfigurationReport2
 
   // Default group level configurations taken from OTC configuration.
   optional GroupTailManagementConfiguration default_group_tail_management_configuration = 6;
-}
-
-message RequestTailManagementConfigurationMetadata
-{
-   // OTC instance id.
-   optional uint32 otc_instance_id = 1;
-}
-
-// Metadata to describe Tail Management Configuration.
-message TailManagementConfigurationMetadata
-{
-  // ATDL XML schema used to describe parameters metadata and layout.
-  optional string metadata = 1;
-
-  // ATDL XML schema used to describe parameters metadata and layout for contract groups.
-  optional string group_metadata = 2;
 }
 
 // Describe Tail Management Configuration per Hedge Account Balance.
@@ -741,4 +854,29 @@ message ConfigurationEntry
   optional string name = 2;
 
   optional string value = 3;
+}
+
+// Request to get tail management configuration as string in ATDL format.
+//
+// Limits: The request rate is 10 requests per 100 seconds per session by default.
+//
+// Response: TailManagementConfigurationMetadata.
+message RequestTailManagementConfigurationMetadata
+{
+  // OTC instance ID.
+  //
+  // Source: OtcInstanceState.instance_id.
+  optional uint32 otc_instance_id = 1;
+}
+
+// Metadata to describe the Tail Management Configuration.
+//
+// Request: RequestTailManagementConfigurationMetadata
+message TailManagementConfigurationMetadata
+{
+  // ATDL XML schema used to describe the parameters metadata and layout.
+  optional string metadata = 1;
+
+  // ATDL XML schema used to describe the parameters metadata and layout for contract groups.
+  optional string group_metadata = 2;
 }

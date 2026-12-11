@@ -8,15 +8,19 @@ package rules_1;
 import "common/shared_1.proto";
 import "google/protobuf/timestamp.proto";
 
-////------------------------------------------
-//// Rule messages
-
 // "Rule" and "Alert" words are used as synonyms.
 // Account alert - is a condition rule with account variable (see ConditionRule and AccountVariable messages below).
 // Price alert - is a condition rule with market variable (see ConditionRule and MarketVariable messages below).
 
 // Client rule (alert) messages.
 // Only one rule operation is allowed.
+//
+// Limits:
+//
+// 1. The number of simultaneous defined rules is 100 by default.
+// 2. Rule requests rate is 1000 per 3600 seconds per session by default.
+//
+// Response: RuleResult
 message RuleRequest
 {
   // Request identifier.
@@ -26,7 +30,7 @@ message RuleRequest
   // If present and set to true, the subscription will be established.
   // If present and set to false, the subscription will be dropped.
   // If omitted the request is not considered as subscription.
-  // Note: this field is ignored by all requests except RuleListRequest and RuleEventSubscription one.
+  // Note: This field is ignored by all requests except RuleListRequest and RuleEventSubscription one.
   optional bool subscribe = 10;
 
   // Create or update a rule.
@@ -60,13 +64,17 @@ message RuleRequest
 }
 
 // Server rule (alert) messages.
-// Note: all optional fields may be missing (in case of RESULT_CODE_DISCONNECTED status for example).
-// Use request_id field to identify corresponding request.
+//
+// Note: All optional fields may be missing (e.g., in the case of RESULT_CODE_DISCONNECTED status).
+// Use the request_id field to identify corresponding request.
+//
+// Request: RuleRequest
 message RuleResult
 {
   enum ResultCode
   {
-    // Success codes (0 - 100)
+    // Success codes (0 - 99)
+
     RESULT_CODE_SUCCESS = 0;
 
     // Request is processed and subscription is established.
@@ -78,12 +86,13 @@ message RuleResult
     // Unsolicited information update because of subscription.
     RESULT_CODE_UPDATE = 3;
 
-    // Some problem with subscription happened and updates will not be sent. Clients should not resubscribe
+    // Some problem with a subscription has happened and updates will not be sent. Clients should not resubscribe
     // in this case: they will receive new RuleResult message with RESULT_CODE_SUBSCRIBED code
     // as soon as the problem is fixed.
     RESULT_CODE_DISCONNECTED = 4;
 
     // Failure codes (100+)
+
     // General failure.
     RESULT_CODE_FAILURE = 101;
   }
@@ -134,16 +143,18 @@ message RuleResult
 
 // Rule definition contains one of the specific rules.
 // Only one specific rule can be specified.
-// The complete definition is expected regardless if these is a new rule or an update of existing one.
-// Note that overall serialized RuleDefinition message size is limited (100KB by default).
+// The complete definition is expected regardless if this is a new rule or an update of existing one.
+//
+// Note: Overall serialized RuleDefinition message size is limited (100KB by default).
 message RuleDefinition
 {
   // Client ID of the rule.
-  // It has to be unique for this client.
+  // It must be unique for this client.
   required string rule_id = 1;
 
   // List of optional client rule tags.
-  // Number of tags is limited. If limit is exceeded, maximum allowed number of tags is provided in error message.
+  // The number of tags is limited.
+  // If the limit is exceeded, the maximum allowed number of tags is provided in the error message.
   // See RuleEventSubscription.rule_tags and RuleEventHistoryRequest.rule_tags fields
   repeated string rule_tags = 2;
 
@@ -170,12 +181,15 @@ message RuleDefinition
 
   // Rule expiration time.
   // The rule is disabled on expiration.
-  // This is optional field for condition rules with MarketVariable or StudySymbol.
-  // If this field is omitted it is set to "now + 1 year".
+  // This is an optional field for condition rules with MarketVariable or StudySymbol.
+  // If this field is omitted, it is set to "now + 1 year".
   // Other rules don't support this field.
   optional google.protobuf.Timestamp expiration_time = 10;
 
   reserved 3;
+
+  // Reserved for internal use.
+  extensions 100 to 199;
 }
 
 // Possible actions for rule execution.
@@ -193,7 +207,7 @@ message Action
 
 // Cancel all orders (including parked) and liquidate all open positions.
 // The action is allowed only for condition rules with account variables.
-// The action is applied to an account which account variables triggered the condition rule.
+// The action is applied to an account which the account variables triggered the condition rule.
 // It is required to specify at least one notification destination in a rule with 'go-flat' action.
 message GoFlatAction
 {
@@ -201,13 +215,14 @@ message GoFlatAction
 
 // Order event notification rule.
 // Use it to get notifications for order events.
+// Note that order events for main accounts of accumulated groups are always ignored.
 message OrderEventRule
 {
   // Optional list of accounts.
   // All accounts of the client if not specified.
   repeated sint32 account_ids = 1 [deprecated = true];
 
-  // Optional list of order statuses that server will notify about.
+  // Optional list of order statuses that the server will notify about.
   // Note: It is not allowed to use any of the following statuses: APPROVE_REQUIRED, APPROVED_BY_EXCHANGE,
   // APPROVE_REJECTED, MATCHED, PARTIALLY_MATCHED, TRADE_BROKEN.
   // The server will notify about all order statuses (except those listed above) if not specified.
@@ -218,12 +233,18 @@ message OrderEventRule
   // Note: It is not allowed to use any of the following statuses: APPROVING, APPROVE_REQUESTED, APPROVED_BY_EXCHANGE,
   // REJECTED_BY_USER, MATCHED, TRADE_BROKEN, TRADE_AMENDED.
   // The server will notify about all transaction statuses (except those listed above) if not specified.
-  // Note: if it's specified along with order_status field only notifications matching both filters will be sent.
+  // Note: If it's specified along with the order_status field only notifications matching both filters will be sent.
   // Associated with shared_1.TransactionStatus.Status enum type.
   repeated uint32 transaction_statuses = 3;
 
   // Custom order event filters.
   repeated OrderEventFilter filters = 4;
+
+  // Dialect which is going to be used for contract symbol in notifications.
+  // If not set, CQG dialect is used.
+  //
+  // Note: It is not used for e-mail notifications.
+  optional string dialect_id = 5;
 }
 
 // Condition based rule.
@@ -252,23 +273,43 @@ message ConditionRule
 
   // Title of notification to be sent on condition rule triggering.
   // The notification is sent without waiting for all rule's actions to be executed.
-  // The length of this field is limited. If the limit is exceeded, maximum allowed length is provided in error message.
+  // The length of this field is limited.
+  // If the limit is exceeded, the maximum allowed length is provided in the error message.
   optional TemplateText notification_title = 3;
 
   // Body of notification to be sent on condition rule triggering.
   // The notification is sent without waiting for all rule's actions to be executed.
-  // The length of this field is limited. If the limit is exceeded, maximum allowed length is provided in error message.
-  // Note that actual notification might also include additional info, e.g. account information
+  // The length of this field is limited.
+  // If the limit is exceeded, the maximum allowed length is provided in the error message.
+  // Note that actual notification might also include additional info, e.g., account information
   // for rules based on account variables.
   optional TemplateText notification_body = 4;
 
   // Condition rule triggering suppression period in seconds.
   // The rule is not triggered more often than once in this period.
-  // Server side value is used if omitted in the rule definition (30 seconds by default).
+  // The server side value is used if omitted in the rule definition (30 seconds by default).
   // Rules with account variables handles this suppression separately for each account.
   // Server has minimal allowed suppression period (5 seconds by default). It is used if lesser
   // value is specified.
   optional uint32 suppression_period = 5;
+
+  // May be present for account alerts only (see AccountVariable below).
+  optional AccountRuleParameters account_rule_parameters = 6;
+}
+
+// Parameters specific for account alerts only (see AccountVariable below).
+message AccountRuleParameters
+{
+  // If set to true:
+  //
+  // 1. Only main accounts of co-margin account groups shall be used for rule;
+  // 2. Only these types of account variable (see AccountVariable below) are allowed in expression:
+  //    - TYPE_TOTAL_MARGIN
+  //    - TYPE_POSITION_MARGIN
+  //    - TYPE_NO_MULTIPLIER_POSITION_MARGIN
+  //    - TYPE_PURCHASING_POWER
+  // 3. GoFlatAction is not allowed in a rule.
+  optional bool restrict_rule_to_main_accounts_of_co_margin_groups = 1;
 }
 
 // Template text.
@@ -284,31 +325,34 @@ message TemplateText
 
 // Logical, arithmetical or function expression.
 // The depth of expression is limited by 10 levels.
-// Only variables of the same domain are allowed within a single expression (e.g. only account variables).
+// Only variables of the same domain are allowed within a single expression (e.g., only account variables).
 message Expression
 {
   // List of operators.
   // True is converted to 1 and False is converted to 0 if results of logical
-  // expressions are included into arithmetic operations.
+  // expressions are included into the arithmetic operations.
   // Zero is converted to False and Non Zero to True if logical value is expected.
   // Integer and decimal values are implicitly converted to double format.
   // Comparison between double operands is performed with epsilon precision calculated
   // as 2.2204460492503131e-016 * max (1, |operand1|, |operand2|).
   // Condition rule is reset to false (for AUTO rules):
+  //
   // - result of arithmetic operation is infinity or nan,
-  // - required variable does not have a value (e.g. when AccountVariable with
+  // - required variable does not have a value (e.g., when AccountVariable with
   //   TYPE_MIN_DAYS_TILL_POSITION_CONTRACT_EXPIRATION type for an account without
   //   open positions),
   // - in case of any other error on rule calculation.
   enum Operator
   {
     // Arithmetical operators.
+
     OPERATOR_ADD = 0; // The result of left_operand + right_operand.
     OPERATOR_SUBTRACT = 1; // The result of left_operand - right_operand.
     OPERATOR_MULTIPLY = 2; // The result of left_operand * right_operand.
     OPERATOR_DIVIDE = 3; // The result of left_operand / right_operand.
 
     // Logical operators.
+
     OPERATOR_LESS = 10; // True if left_operand is less than right_operand.
     OPERATOR_LESS_EQUAL = 11; // True if left_operand is less than or equal to right_operand.
     OPERATOR_EQUAL = 12; // True if left_operand is equal to right_operand.
@@ -344,7 +388,7 @@ message Expression
   optional Operand right_operand = 3;
 
   // List of function arguments.
-  // Used only when function field is specified and ignored otherwise.
+  // Used only when the function field is specified and ignored otherwise.
   repeated Operand arguments = 5;
 }
 
@@ -381,15 +425,15 @@ message Constant
 }
 
 // Market data-based variable.
-// Number of rules with market variables (price alerts) is limited (10 by default).
+// The number of rules with market variables (price alerts) is limited (10 by default).
 message MarketVariable
 {
   // Symbol pattern to resolve into a contract and use its market data.
   // Symbol must be specified in CQG dialect.
-  // It is allowed to specify a relative symbol (e.g. "EP") so that the rule will switch to a new most active
+  // It is allowed to specify a relative symbol (e.g., "EP") so that the rule will switch to a new most active
   // contract on a rollover event.
   // If there is no need in contract switching a full contract symbol needs to be specified
-  // (e.g. webapi_1.ContractMetadata.cqg_contract_symbol).
+  // (e.g. metadata_2.ContractMetadata.cqg_contract_symbol).
   // For option contracts only full symbols are allowed.
   // The rule becomes disabled (see RuleDefinition.enabled field) when the market data on the current contract is
   // no longer available.
@@ -397,22 +441,23 @@ message MarketVariable
   // is allowed for a condition rule.
   // It is not allowed to use contracts with non-empty ContractMetadata.contributor_parameters.parameters lists
   // at the moment.
-  // This is required field.
+  //
+  // Required: yes.
   optional string symbol = 1;
 
   // Type of market variable.
   // All price based values are provided in correct format for operations
   // in expressions (float point value). No currency conversion is applied to these values.
-  // Some intermediate updates of market variables might be skipped from rule's expression evaluation, so
+  // Some intermediate updates of market variables might be skipped from the rule's expression evaluation, so
   // that if the condition gets True only for a short period of time, the rule might not trigger.
   // Expressions with variables that use last trade price or volume are evaluated starting from
   // the first trade occurred after the rule creation.
   enum Type
   {
-    // Delta between the last trade and yesterday settlement: last_trade - yesterday_settlement.
+    // Delta between the last trade and yesterday's settlement: last_trade - yesterday_settlement.
     TYPE_LAST_TRADE_NET_CHANGE = 1;
 
-    // % delta between the last trade and yesterday settlement:
+    // % delta between the last trade and yesterday's settlement:
     // 100*(last_trade - yesterday_settlement)/yesterday_settlement.
     TYPE_LAST_TRADE_NET_CHANGE_PC = 2;
 
@@ -437,22 +482,38 @@ message MarketVariable
 
   // Type of market variable.
   // This field is associated with MarketVariable.Type enum.
-  // This is required field.
+  //
+  // Required: yes.
   optional uint32 type = 2;
 }
 
 // Account based variable.
+//
 // Rule with account variables (account alert) is processed and evaluated separately for each available account.
+//
 // Accounts excluded from processing:
 //  - Omnibus accounts.
-//  - Accounts that are members of account groups.
 //  - Accounts related to non-derivative brokerages.
 //  - Accounts without statement support (without trading_account_2.Account.cleared_by_statements=True).
 //  - Accounts that had "Zero positions at the end of the day" option during last account's clearing.
 //  - Accounts that had "Zero balances at the end of the day" option during last account's clearing.
-// Note that there is a common limit on triggering rate among all user's rules with account variables, 
+//  - Managed accounts (with trading_account_2.Account.is_managed_account=True).
+//
+// Accounts that are members of accumulated account group are processed based on the trader's authorization:
+//  - If the trader is authorized only for the main account, the main account is included.
+//  - If the trader is authorized only for one or more subaccounts, those subaccounts are included.
+//  - If the trader is authorized for both the main account and subaccounts, the main account is included,
+//    but subaccounts are excluded from processing.
+//
+// If ConditionRule.account_rule_parameters.restrict_rule_to_main_accounts_of_co_margin_groups is true,
+// the rule applies only to main accounts of co-margin account groups.
+//
+// Other group accounts (main and subaccounts) are excluded from processing.
+//
+// Note: There is a common limit on triggering rate among all user's rules with account variables,
 // 500 rule triggerings per hour per account by default. If it exceeds, further triggerings are suppressed
-// until rate lowers.
+// until the rate lowers.
+//
 // Note: Price based account variable will produce values in USD.
 message AccountVariable
 {
@@ -464,15 +525,18 @@ message AccountVariable
     // Margin requirement calculated for worst-case based on open positions and working orders.
     TYPE_TOTAL_MARGIN = 1;
 
-    // Margin requirement based on current positions only.
+    // Margin requirement based on current positions only, with margin multiplier applied.
     TYPE_POSITION_MARGIN = 2;
+
+    // Margin requirement without multipliers based on current positions only.
+    TYPE_NO_MULTIPLIER_POSITION_MARGIN = 27;
 
     // Available account funds including balance, realized profit (or loss), collateral and credits.
     // OTE and MVO are included regarding the account risk parameters.
     TYPE_PURCHASING_POWER = 3;
 
     // Open trade equity, or potential profit (or loss) from futures and future-style options positions
-    // based on opening price of the position and the current future trade/best bid/best ask
+    // based on the opening price of the position and the current future trade/best bid/best ask
     // (regarding to the risk account settings) or settlement price if trade is not available.
     TYPE_OTE = 4;
 
@@ -498,7 +562,7 @@ message AccountVariable
     // Allowable margin credit of the account.
     TYPE_MARGIN_CREDIT = 9;
 
-    // Margin excess. It consists of purchasing power minus total margin.
+    // Margin excess. It consists of the purchasing power minus total margin.
     TYPE_MARGIN_EXCESS = 10;
 
     // Cash Excess.
@@ -519,6 +583,9 @@ message AccountVariable
     // Cash balance from the last statement.
     TYPE_YESTERDAY_BALANCE = 17;
 
+    // NLV (cash balance + collateral + OTE + MVO) from the last statement.
+    TYPE_YESTERDAY_NET_LIQUIDATION_VALUE = 28;
+
     // Open trade equity from the last statement.
     TYPE_YESTERDAY_OTE = 23;
 
@@ -530,6 +597,9 @@ message AccountVariable
 
     // (profit_loss / abs(yesterday_balance)) in percentage.
     TYPE_NET_CHANGE_PC = 25;
+
+    // (profit_loss / yesterday_net_liquidation_value) in percentage.
+    TYPE_NET_LIQUIDATION_VALUE_PC = 29;
 
     // Sum of all fill sizes for the current day.
     TYPE_TOTAL_FILLED_QTY = 18;
@@ -547,11 +617,30 @@ message AccountVariable
     // all open positions on contracts with expiration date on the account.
     // It does not have a value when there are no such open positions on the account.
     TYPE_MIN_DAYS_TILL_POSITION_CONTRACT_EXPIRATION = 22;
+
+    // Age (in days) of the oldest outstanding margin call from the last statement.
+    TYPE_YESTERDAY_OLDEST_MARGIN_CALL_AGE_DAYS = 30;
+
+    // Total outstanding margin calls in the account from the last statement.
+    TYPE_YESTERDAY_TOTAL_OUTSTANDING_MARGIN_CALLS = 31;
+
+    // Growth (positive value) or drawdown (negative value) of the account.
+    // Sum of profit_loss, ote, and unrealized_profit_loss.
+    TYPE_GROWTH_DRAWDOWN = 32;
+
+    // Growth (positive value) or drawdown (negative value) of the account,
+    // expressed as a percentage of value, defined as:
+    //
+    // abs(yesterday_balance + yesterday_collateral + margin_credit +
+    // option premium for long confirmed positions -
+    // option premium for short confirmed positions).
+    TYPE_GROWTH_DRAWDOWN_PC = 33;
   }
 
   // Type of account variable.
-  // This is required field.
   // This field is associated with AccountVariable.Type enum.
+  //
+  // Required: yes.
   optional uint32 type = 1;
 
   reserved 2;
@@ -559,19 +648,21 @@ message AccountVariable
 
 // Study symbol.
 // Number of rules with study symbols (study alerts) is limited (10 by default).
-// Note that study symbols are only allowed in function expressions (see Expression.arguments).
+//
+// Note: Study symbols are only allowed in function expressions (see Expression.arguments).
 message StudySymbol
 {
   // Symbol pattern to resolve into a contract and use its market data.
   // Symbol must be specified in CQG dialect.
-  // It is allowed to specify a relative symbol (e.g. "EP") so that the rule will switch to a new most active
+  // It is allowed to specify a relative symbol (e.g., "EP") so that the rule will switch to a new most active
   // contract on a rollover event.
   // If there is no need in contract switching a full contract symbol needs to be specified
-  // (e.g. webapi_1.ContractMetadata.cqg_contract_symbol).
+  // (e.g. metadata_2.ContractMetadata.cqg_contract_symbol).
   // For option contracts only full symbols are allowed.
   // The rule becomes disabled (see RuleDefinition.enabled field) when the market data on the current contract is
   // no longer available.
-  // This is required field.
+  //
+  // Required: yes.
   optional string symbol = 1;
 }
 
@@ -587,7 +678,7 @@ message RuleEvent
   optional shared_1.Text body = 2;
 
   // Rule ID.
-  // Filled when the event is related to specific rule.
+  // Filled when the event is related to a specific rule.
   optional string rule_id = 3;
 
   // Optional notification specific information.
@@ -608,8 +699,9 @@ message RuleEvent
 message OrderEventFilter
 {
   // Filter type.
-  // This field is associated with EventFilterType enum.
-  // It is required field.
+  // This field is associated with OrderEventFilterType enum.
+  //
+  // Required: yes.
   optional uint32 filter_type = 1;
 
   // Custom filter value. (max length = 128).
@@ -626,7 +718,7 @@ enum OrderEventFilterType
 //// Rule operations
 
 // Create or update a rule.
-// Note that update of a condition rule may trigger rule actions if rule expression is evaluated to true initially,
+// Note that update of a condition rule may trigger rule actions if the rule expression is evaluated to true initially,
 // even if the rule triggered in the past with the same expression and it is still true.
 // In this case you may use ModifyRuleRequest to avoid extra triggerings.
 message SetRuleRequest
@@ -643,7 +735,7 @@ message SetRuleResult
 }
 
 // Lightweight rule modification.
-// The request contains part of rule definition that can be modified without affecting rule execution.
+// The request contains part of a rule definition that can be modified without affecting the rule execution.
 message ModifyRuleRequest
 {
   // Client ID of the rule.
@@ -727,7 +819,8 @@ message RuleEventHistoryRequest
   // Filter events by rule tags.
   // Result contains events, triggered by rules with tags, containing at least one tag from this list.
   // All events are returned if omitted.
-  // Number of tags is limited. If limit is exceeded, maximum allowed number of tags is provided in error message.
+  // The number of tags is limited.
+  // If the limit is exceeded, the maximum allowed number of tags is provided in the error message.
   repeated string rule_tags = 3;
 }
 
@@ -744,11 +837,13 @@ message RuleEventHistoryResult
 
 // Request subscription to rules events.
 // If RuleRequest message contains this request, it must contain "subscribe" field with true or false value.
-// Otherwise the message is considered as invalid.
-// Note: it does not response with events snapshot.
+// Otherwise, the message is considered as invalid.
+//
+// Note: It does not response with events snapshot.
 // Instead, it starts to send the rule events triggered after subscription.
 // For events snapshot use RuleEventHistoryRequest.
-// Note: if RESULT_CODE_DISCONNECTED status is received while the subscription is already established,
+//
+// Note: If RESULT_CODE_DISCONNECTED status is received while the subscription is already established,
 // client may lose some events, because they will not be resent later when RESULT_CODE_SUBSCRIBED status is received
 // again. It's necessary to use RuleEventHistoryRequest request to get events snapshot.
 message RuleEventSubscription
@@ -756,12 +851,14 @@ message RuleEventSubscription
   // Filter events by rule tags.
   // Result contains events, triggered by rules with tags, containing at least one tag from this list.
   // All events are returned if omitted.
-  // Number of tags is limited. If limit is exceeded, maximum allowed number of tags is provided in error message.
+  // The number of tags is limited.
+  // If the limit is exceeded, the maximum allowed number of tags is provided in the error message.
   repeated string rule_tags = 1;
 }
 
 // Response for RuleEventSubscription.
-// Note: if RuleEventHistoryRequest and RuleEventSubscription requests are sent with small interval between them,
+//
+// Note: If RuleEventHistoryRequest and RuleEventSubscription requests are sent with small interval between them,
 // their responses (RuleEventHistoryResult and RuleEventSubscriptionStatus) may contain some duplicated events.
 // To identify duplicates use
 // (RuleEvent.rule_id, RuleEvent.when_utc_timestamp, RuleEvent.notification_properties["event_id"]) fields.
@@ -777,7 +874,7 @@ message RuleEventSubscriptionStatus
 // Create or modify a destination group.
 message CreateOrModifyDestinationGroupRequest
 {
-  // Id of the group to modify or create if it does not exist.
+  // ID of the group to modify or create if it does not exist.
   required string destination_group_id = 1;
 
   // Destination to remove from the group.
@@ -787,7 +884,8 @@ message CreateOrModifyDestinationGroupRequest
   // (registration_token, sender_id) for GooglePushNotif,
   // (recipients) for EmailNotif,
   // (phone_number) for SmsNotif.
-  // Note: either this or destination_to_add_or_update field must be specified.
+  //
+  // Note: Either this or destination_to_add_or_update field must be specified.
   optional shared_1.Destination destination_to_remove = 2;
 
   // Destination to add or update in the group.
@@ -814,7 +912,8 @@ message DestinationGroupListResult
 }
 
 // Group of destinations.
-// Multiple rules can have the same destination group. A group can be modified independently on rules which using it.
+// Multiple rules can have the same destination group.
+// A group can be modified independently on rules which are using it.
 message DestinationGroup
 {
   // Id of the group.
@@ -825,12 +924,14 @@ message DestinationGroup
 }
 
 // Update destination expiration time.
-// The request must be sent regularly (e.g., daily, after logon) for current user's device.
+// The request must be sent regularly (e.g., daily, after logon) for the current user's device.
 // The request should be sent before or together with request that adds the destination to a rule or destination group.
 // Destination expiration time is set to 2 months by default (configurable) after receiving the request.
-// When destination expires, the server deletes it from rules and destination groups:
-//  * If the list of actions in a rule becomes emtpy, the server deletes the rule;
+// When the destination expires, the server deletes it from rules and destination groups:
+//
+//  * If the list of actions in a rule becomes empty, the server deletes the rule.
 //  * If a destination group becomes empty, the server leaves it as is.
+//
 // Thus, the server never deletes a rule that has a destination group (including empty group)
 // or a destination that does not expire (e.g., email_notif or profile_sms_notif).
 message UpdateDestinationExpirationTimeRequest

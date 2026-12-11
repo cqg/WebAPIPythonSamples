@@ -5,17 +5,25 @@ syntax = "proto2";
 package symbol_browsing_2;
 
 import "WebAPI/metadata_2.proto";
+import "google/protobuf/timestamp.proto";
 
-// Symbol structure. 
-// It can represent either a product (root symbol), a security,
-// an option maturity or a contract (leaf symbol).
-// Only one of corresponding *_metadata fields can be specified.
-// Each symbol except product ones has a link to its parent
-// (see Symbol.parent_symbol_id field):
-// parent symbol for a security symbol is a product symbol,
-// parent symbol for a contract symbol (non-option) is a security symbol,
-// parent symbol of an option strike contract symbol is an option maturity symbol,
-// parent symbol for an option maturity symbol is a security symbol.
+// Symbol structure.
+// A symbol can represent a product (root symbol), security,
+// option maturity, event, participant, or contract (leaf symbol).
+//
+// Only one of the corresponding *_metadata fields may be specified.
+//
+// Every symbol except a product symbol has a link to its parent
+// (see Symbol.parent_symbol_id):
+//
+// - The parent of a security symbol is a product symbol.
+// - The parent of an option maturity symbol is a security symbol.
+// - The parent of an event symbol is a security symbol.
+// - The parent of a participant symbol is an event symbol.
+// - The parent of a contract symbol is:
+//   - an option maturity symbol for an option strike contract;
+//   - a participant symbol for an event contract;
+//   - a security symbol for all other contract types.
 message Symbol
 {
   // Symbol Identifier.
@@ -27,67 +35,232 @@ message Symbol
   // Symbol description.
   required string description = 3;
 
-  // CFI code (Classification of Financial Instruments, ISO 10962) if appropriate.
   // Deprecated and should not be used. Use nested metadata messages.
   optional string cfi_code = 4 [deprecated = true];
 
   // True if this symbol has child symbols (false for leafs of the symbol tree).
   optional bool has_child_symbols = 5;
 
-  // Deleted flag is used in updates when the symbol is either removed (e.g. expired) or
-  // no longer meets request filtering criterias (e.g. SymbolListRequest.category_id filter).
-  // Note: list of categories in category_id field (see below) may be cleared when symbol is removed.
+  // Deleted flag is used in updates when the symbol is either removed (e.g., expired) or
+  // no longer meets request filtering criteria (e.g., SymbolListRequest.category_id filter).
+  //
+  // Note: List of categories in category_id field (see below) may be cleared when symbol is removed.
   optional bool deleted = 7;
 
-  // Last trading date for derivatives if applicable.
-  // (local exchange date in time format, use date part only).
   // Deprecated and should not be used. Use nested metadata messages.
-  optional sint64 last_trading_date = 8 [deprecated = true];
+  optional sint64 expiration_date = 8 [deprecated = true];
 
-  // Month letter and 2-digit year identifying the maturity month of the symbol.
-  // Note: look at comment for maturity_month_year from ContractMetadata for further info.
   // Deprecated and should not be used. Use nested metadata messages.
   optional string maturity_month_year = 9 [deprecated = true];
 
-  // Name of a group of symbols that share the same properties (e.g. commodity name for futures and options).
   // Deprecated and should not be used. Use nested metadata messages.
   optional string instrument_group_name = 10 [deprecated = true];
 
   // ID (Symbol.id) of the parent symbol (if this is not the root symbol - product).
   // If this field is empty, product_metadata field is set.
+  //
+  // Source: Symbol.id of another Symbol.
   optional string parent_symbol_id = 11;
 
-  // List of categories (SymbolCategory.id) of this symbol, if any.
-  // See SymbolCategory and SymbolCategoryRequest messages.
+  // List of categories of this symbol, if any.
+  //
+  // See: SymbolCategory, SymbolCategoryRequest.
+  //
+  // Source: SymbolCategory.id.
   repeated string category_ids = 12;
 
   // Deprecated and should not be used. Use metadata_2.SecurityMetadata.source_instrument_group_name or
-  // ContractMetadata.source_contract_id instead.
+  // metadata_2.ContractMetadata.source_contract_id instead.
   optional string source_symbol_id = 13 [deprecated = true];
 
   // Rank value of the symbol for sorting peer symbols in user interfaces. Higher value means greater priority.
   optional uint32 rank = 17;
 
-  // Meta-data of a product if this symbol describes one (aka Symbol Root Key).
+  // Metadata of a product if this symbol describes one (aka Symbol Root Key).
   // If this field is set, this symbol doesn't have a parent symbol.
   optional ProductMetadata product_metadata = 14;
 
-  // Meta-data of a security if this symbol describes one (aka Symbol Prefix Key).
+  // Metadata of a security if this symbol describes one (aka Symbol Prefix Key).
   optional metadata_2.SecurityMetadata security_metadata = 15;
 
-  // Meta-data of options maturity group if this symbol describes one (aka Option Lead Key).
+  // Metadata of options maturity group if this symbol describes one (aka Option Lead Key).
   optional metadata_2.OptionMaturityMetadata option_maturity_metadata = 16;
 
-  // Contract meta-data if a symbol is a specific contract (leaf of the symbol tree).
+  // Contract metadata if a symbol is a specific contract (leaf of the symbol tree).
   optional metadata_2.ContractMetadata contract_metadata = 6;
+
+  // Metadata of an event if this symbol describes one.
+  optional EventMetadata event_metadata = 18;
+
+  // Metadata of a participant if this symbol describes one.
+  optional ParticipantMetadata participant_metadata = 19;
+}
+
+// Event card type.
+enum CardType
+{
+  // Not known; common transient state for new events.
+  CARD_TYPE_UNKNOWN = 0;
+
+  // There is one participant with yes/no instruments.
+  CARD_TYPE_QUESTION = 1;
+
+  // There are multiple participants with yes/no instruments; mutually exclusive is a separate flag.
+  CARD_TYPE_MULTIPLE_CHOICE = 2;
+
+  // A sports-type event with two participants.
+  CARD_TYPE_MATCH = 3;
+
+  // A sports-type event with two participants and a tie instrument.
+  CARD_TYPE_MATCH_WITH_TIE = 4;
+}
+
+// Algorithm to calculate odds from the price.
+enum PriceToOddsCalculationType
+{
+  // The algorithm to determine payout from price and lot size is unknown.
+  PRICE_TO_ODDS_CALCULATION_TYPE_UNKNOWN = 0;
+
+  // The price (from 0.00 to 1.00) is the odds.
+  PRICE_TO_ODDS_CALCULATION_TYPE_PRICE_IS_ODDS = 1;
+}
+
+// Metadata to describe Event object.
+message EventMetadata
+{
+  // Id of the event. Can be used in SymbolRequest and SymbolListRequest.
+  optional string symbol_id = 1;
+
+  // Event name.
+  optional string name = 2;
+
+  // Event description.
+  optional string description = 3;
+
+  // Event creation time.
+  optional google.protobuf.Timestamp created_utc_timestamp = 4;
+
+  // Event expiration time.
+  optional google.protobuf.Timestamp expiration_utc_timestamp = 5;
+
+  // Whether the participants are mutually exclusive.
+  optional bool is_mutually_exclusive = 6;
+
+  // Default client card to use to display the event.
+  //
+  // Source: CardType.
+  optional uint32 display_card_type = 7;
+
+  // Algorithm to calculate odds from the price.
+  //
+  // Source: PriceToOddsCalculationType.
+  optional uint32 price_to_odds_calculation_type = 8;
+
+  // Frequency type of the series to which the event belongs.
+  //
+  // Source: metadata_2.PeriodType.
+  optional uint32 frequency = 9;
+
+  // Frequency value of the series to which the event belongs.
+  // For example, for a frequency of '15 minutes', this field contains 15.
+  optional uint32 frequency_value = 10;
+
+  // A path to an image that represents this event.
+  optional string image_url = 11;
+
+  // Additional description-like information about the event.
+  optional string sub_title = 12;
+}
+
+// Status in a participant lifecycle.
+enum ParticipantStatus
+{
+  // Unknown status.
+  PARTICIPANT_STATUS_UNKNOWN = 0;
+
+  // Created but not yet open for trading. Transitions to Active when open time passes.
+  PARTICIPANT_STATUS_INITIALIZED = 1;
+
+  // Open for trading.
+  PARTICIPANT_STATUS_ACTIVE = 2;
+
+  // Temporarily deactivated by the exchange. Trading is paused but the market has not closed.
+  PARTICIPANT_STATUS_INACTIVE = 3;
+
+  // Past close time. No new orders accepted. Awaiting determination.
+  PARTICIPANT_STATUS_CLOSED = 4;
+
+  // Result is known. Settlement timer is running.
+  PARTICIPANT_STATUS_DETERMINED = 5;
+
+  // Result has been challenged. May be re-determined.
+  PARTICIPANT_STATUS_DISPUTED = 6;
+
+  // Re-determined after a dispute. Settlement timer restarts.
+  PARTICIPANT_STATUS_AMENDED = 7;
+
+  // Settlement complete. Positions have been paid out. Terminal state.
+  PARTICIPANT_STATUS_FINALIZED = 8;
+}
+
+message ParticipantMetadata
+{
+  // Participant name.
+  optional string name = 1;
+
+  // Participant description.
+  optional string description = 2;
+
+  // The primary criteria for the Yes/No decision of the participant.
+  optional string primary_rule = 3;
+
+  // Additional criteria for the Yes/No decision of the participant.
+  optional string secondary_rule = 4;
+
+  // The condition under which participant can close early.
+  optional string early_close_condition = 5;
+
+  // Current participant status.
+  //
+  // Source: ParticipantStatus.
+  optional uint32 participant_status = 6;
+
+  // Color code.
+  optional string color_code = 7;
+
+  // A path to an image that represents this participant.
+  optional string image_url = 8;
+
+  // How the participant was resolved.
+  // Exchange specific.
+  optional string result = 9;
+
+  // Time of participant creation.
+  optional google.protobuf.Timestamp created_utc_timestamp = 10;
+
+  // Time when this participant is expected to expire.
+  optional google.protobuf.Timestamp expected_expiration_utc_timestamp = 11;
+
+  // Latest possible time for this participant to expire.
+  optional google.protobuf.Timestamp latest_expiration_utc_timestamp = 12;
+
+  // The recorded time at which the underlying event occurred or will occur, if available.
+  optional google.protobuf.Timestamp occurrence_utc_timestamp = 13;
+
+  // The description of the No outcome.
+  optional string no_description = 14;
+
+  // The description of the Yes outcome.
+  optional string yes_description = 15;
 }
 
 // Symbol category.
 message SymbolCategory
 {
   // Category identifier.
-  // Note: this identifier is not guaranteed to be stable, so categories should be
-  // obtained e.g. via SymbolCategoryListRequest or SymbolCategoryListByInstrumentTypeRequest
+  //
+  // Note: This identifier is not guaranteed to be stable, so categories should be
+  // obtained e.g., via SymbolCategoryListRequest or SymbolCategoryListByInstrumentTypeRequest
   // instead of being saved using this id between sessions.
   required string id = 1;
 
@@ -97,37 +270,51 @@ message SymbolCategory
   // Category description.
   optional string description = 3;
 
-  // Category parent identifier (SymbolCategory.id). Omitted for root categories.
+  // Category parent identifier. Omitted for root categories.
+  //
+  // Source: SymbolCategory.id of another SymbolCategory.
   optional string parent_id = 4;
 
   // Indicates whether this category can be used as a filter for getting a list of symbols.
   required bool can_filter = 5;
 
-  // If the category is an exchange then this field defines exchange id.
-  // See ExchangeMetadata.exchange_id.
+  // If the category is an exchange, then this field defines exchange id.
+  //
+  // Source: ExchangeMetadata.exchange_id.
   optional sint32 exchange_id = 6;
 
-  // If the category is a OTC contributor then this field defines contributor ID.
+  // If the category is an OTC contributor then this field defines contributor ID.
   optional string contributor_id = 7;
 
-  // If the category is an Asset Class then this field defines instrument business type id.
+  // If the category is an Asset Class, then this field defines instrument business type id.
   // To get a list of all instrument business type id values, send a SymbolCategoryListRequest
   // with category_id corresponding to Asset Class, then for each id from SymbolCategoryListReport's
   // symbol_categories field, send SymbolCategoryListRequest with this id as the value of category_id
   // or send SymbolCategoryListRequest with a big enough depth parameter value (see SymbolCategoryListRequest.depth)
-  // in order to get all symbol categories.
+  // to get all symbol categories.
   optional uint32 instrument_business_type_id = 9;
 
-  // Deleted flag is used in updates when the category is removed.
+  // Deleted flag is used in updates when the category is removed
+  // or does not satisfy request criteria anymore (e.g., parent_id is changed).
   optional bool deleted = 8;
 }
 
-// Request for a symbol category [sub-]tree for a particular root. each category can have a list of sub-categories.
+// Request for a symbol category [sub-]tree for a particular root. Each category can have a list of sub-categories.
 // A list of roots can be requested using an empty list of category IDs.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 100 per session by default.
+// 2. The number of simultaneous update subscriptions is 100 per session by default.
+// 3. Only one subscription per category_id per connection for updates.
+//
+// Response: SymbolCategoryListReport.
 message SymbolCategoryListRequest
 {
-  // Category Identifier (SymbolCategory.id) to request corresponding sub-tree.
+  // Category Identifier to request corresponding sub-tree.
   // Do not specify category ID to get categories from roots.
+  //
+  // Source: SymbolCategory.id.
   optional string category_id = 1;
 
   // Optional depth. One level is returned if not specified.
@@ -135,6 +322,8 @@ message SymbolCategoryListRequest
 }
 
 // Report with a symbol category tree for a particular root.
+//
+// Request: SymbolCategoryListRequest.
 message SymbolCategoryListReport
 {
   // List of categories linked to their parents.
@@ -142,13 +331,24 @@ message SymbolCategoryListReport
 }
 
 // Request for a specific category by ID.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 1000 per session by default.
+// 2. The number of simultaneous update subscriptions is 1000 per session by default.
+//
+// Response: SymbolCategoryReport.
 message SymbolCategoryRequest
 {
-  // Category Identifier (SymbolCategory.id) to request corresponding category.
+  // Category Identifier to request corresponding category.
+  //
+  // Source: SymbolCategory.id.
   optional string category_id = 1;
 }
 
 // Report with a category.
+//
+// Request: SymbolCategoryRequest.
 message SymbolCategoryReport
 {
   optional SymbolCategory symbol_category = 1;
@@ -157,7 +357,6 @@ message SymbolCategoryReport
 // Instrument client type.
 // Values of this type are known to be stable in contrast to symbol category ids
 // and so they can be hard-coded in client code.
-// Only spread-related types are supported so far.
 enum InstrumentClientType
 {
   INSTRUMENT_CLIENT_TYPE_UNKNOWN = 0;
@@ -173,35 +372,60 @@ enum InstrumentClientType
   INSTRUMENT_CLIENT_TYPE_SPREAD_STRIP = 11;
   INSTRUMENT_CLIENT_TYPE_SPREAD_REVERSE_CALENDAR = 12;
   INSTRUMENT_CLIENT_TYPE_SPREAD_MONTH_VS_PACK = 14;
+  INSTRUMENT_CLIENT_TYPE_EVENT_UNDERLYING = 15;
 }
 
 // Request for a list of category symbols matching input instrument client type.
+//
+// Limits:
+//
+// 1. The request rate is 30 per 60 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 5 per session by default.
+//
+// Response: SymbolCategoryListByInstrumentTypeReport.
 message SymbolCategoryListByInstrumentTypeRequest
 {
   // Instrument client type.
-  // This field is associated with InstrumentClientType.Type enum.
+  // This field is associated with InstrumentClientType enum.
   // INSTRUMENT_CLIENT_TYPE_UNKNOWN is used if this field is empty.
   optional uint32 instrument_client_type = 1;
 }
 
 // Report with a list of category symbols matching input instrument client type.
+//
+// Request: SymbolCategoryListByInstrumentTypeRequest.
 message SymbolCategoryListByInstrumentTypeReport
 {
   repeated SymbolCategory symbol_categories = 1;
 }
 
 // Request for a list of symbols according to a filter.
-// At least one filter field has to be specified.
-// Number of symbols in response is limited (default is 10000).
+// At least one filter field must be specified.
+//
 // Note: Symbols related to option strikes are not returned unless symbol id of
 // corresponding option maturity symbol is specified as a parent_symbol_id in the request.
+//
+// Note: Dialect support in list requests is limited.
+// Behavior may differ from symbol resolution,
+// and dialect-specific fields might be omitted depending on server-side configuration.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 150 per session by default.
+// 2. The number of simultaneous update subscriptions is 150 per session by default.
+// 3. Number of symbols in response is limited (default is 10000).
+//
+// Response: SymbolListReport.
 message SymbolListRequest
 {
-  // Optional category filter (SymbolCategory.id) controlling how multiple
+  // Optional category filter controlling how multiple
   // symbol categories are applied in the filter.
   // Categories within the same tree (having the same root) are applied by "OR" in the category filter
-  // (e.g. two exchanges, either matches). Otherwise categories are applied by "AND" (e.g. exchange and asset).
-  // See SymbolCategory and SymbolCategoryListRequest messages.
+  // (e.g., two exchanges, either matches). Otherwise categories are applied by "AND" (e.g., exchange and asset).
+  //
+  // See: SymbolCategory, SymbolCategoryListRequest.
+  //
+  // Source: SymbolCategory.id.
   repeated string category_ids = 1;
 
   // Number of levels in the symbol tree to return from the top of the symbol tree
@@ -210,12 +434,16 @@ message SymbolListRequest
   // One level is returned if the field is omitted.
   optional uint32 depth = 2;
 
-  // Parent symbol id (Symbol.id) filter to return only child symbols of this parent.
+  // Parent symbol id filter to return only child symbols of this parent.
   // If this field is specified, depth must be one or omitted.
+  //
+  // Source: Symbol.id.
   optional string parent_symbol_id = 3;
 }
 
 // Report with a list of found symbols.
+//
+// Request: SymbolListRequest.
 message SymbolListReport
 {
   // List of symbols.
@@ -223,28 +451,47 @@ message SymbolListReport
 }
 
 // Request for a specific symbol by ID.
+//
+// Limits:
+//
+// 1. The request rate is 10000 per 24 hours per session by default.
+// 2. The number of simultaneous requests in processing is 150 per session by default.
+//
+// Response: SymbolReport.
 message SymbolRequest
 {
-  // ID (Symbol.id) of a symbol to request.
+  // ID of a symbol to request.
+  //
+  // Source: Symbol.id.
   required string symbol_id = 1;
 
   // True if deleted symbols should also be reported.
-  // Note that symbol marked as deleted will be available for 30 days (by default) from its last trading date.
+  // Note that the symbol marked as deleted will be available for 30 days (by default) from its last trading date.
   optional bool include_deleted = 2;
 }
 
 // Report with a symbol.
+//
+// Request: SymbolRequest.
 message SymbolReport
 {
   optional Symbol symbol = 1;
 }
 
+// Metadata represents a common product and parent for a set of securities.
 message ProductMetadata
 {
   optional string product_id = 1;
 }
 
 // Request for a list of product symbols matching a search criteria (see Symbol.product_metadata).
+//
+// Limits:
+//
+// 1. The request rate is 30 per 60 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 5 per session by default.
+//
+// Response: ProductSearchReport.
 message ProductSearchRequest
 {
   // Term to search matched product symbols on.
@@ -255,19 +502,110 @@ message ProductSearchRequest
   // I.e. it matches a symbol if any word from the search term matches.
   optional string search_term = 1;
 
-  // Optional category (SymbolCategory.id) filter controlling how multiple
-  // symbol categories are applied in the filter.
+  // Optional category filter controlling how multiple symbol categories are applied in the filter.
   // Categories within the same tree (having the same root) are applied by "OR" in the category filter
-  // (e.g. two exchanges, either matches). Otherwise categories are applied by "AND" (e.g. exchange and asset).
-  // See SymbolCategory and SymbolCategoryListRequest messages.
+  // (e.g., two exchanges, either matches). Otherwise, categories are applied by "AND" (e.g., exchange and asset).
+  //
+  // See: SymbolCategory, SymbolCategoryListRequest.
+  //
+  // Source: SymbolCategory.id
   repeated string category_ids = 2;
 
   reserved 3;
 }
 
 // Report with a list of found product symbols.
+//
+// Request: ProductSearchRequest.
 message ProductSearchReport
 {
   // List of product symbols.
   repeated Symbol symbols = 1;
+}
+
+// Paginated request for event metadata. Subscriptions are not supported.
+//
+// Limits:
+// 1. The request rate is 5 requests per 5 seconds per session by default.
+// 2. The number of simultaneous requests being processed is 1 per connection by default.
+// 3. The maximum page size is limited to 100 by default.
+//
+// Response: EventMetadataPageReport.
+message EventMetadataPageRequest
+{
+  enum SortBy
+  {
+    // Default value. No sorting is applied.
+    SORT_BY_UNSPECIFIED = 0;
+
+    // Most recently created events first.
+    SORT_BY_CREATE_TIME_DESC = 1;
+
+    // Earliest expiring events first.
+    SORT_BY_EXPIRATION_TIME_ASC = 2;
+  }
+
+  // Sort criteria for the result list.
+  //
+  // Source: SortBy.
+  optional uint32 sort_order = 1;
+
+  // Request filters.
+  optional EventMetadataPageFilter filter = 2;
+
+  // Maximum number of events to return.
+  //
+  // Required: Yes.
+  optional uint32 page_size = 3;
+
+  // Return the page after the specified position.
+  // Leave unset to retrieve the first page.
+  //
+  // When specifying a cursor, use the same sorting and filtering
+  // parameters that were used to obtain it.
+  // Otherwise, the request fails.
+  //
+  // Source: EventMetadataPageReport.next_page_cursor.
+  optional Cursor cursor = 4;
+}
+
+// EventMetadataPageRequest filters.
+message EventMetadataPageFilter
+{
+  // Filter by category.
+  //
+  // See: SymbolCategory, SymbolCategoryListRequest.
+  //
+  // Source: SymbolCategory.id.
+  optional string category_id = 1;
+
+  // Filter by EventMetadata.frequency.
+  //
+  // Source: metadata_2.PeriodType.
+  optional uint32 frequency = 2;
+
+  // Returns events with expiration_utc_timestamp on or after this value.
+  // Can be specified only when EventMetadataPageRequest.sort_order is
+  // SORT_BY_EXPIRATION_TIME_ASC.
+  optional google.protobuf.Timestamp min_expiration_utc_timestamp = 3;
+}
+
+// Cursor for continuing from a specific position in the result set.
+// Clients must treat the cursor as opaque and pass it back unchanged.
+message Cursor
+{
+  optional string cursor_data = 1;
+}
+
+// Report containing requested event metadata.
+//
+// Request: EventMetadataPageRequest.
+message EventMetadataPageReport
+{
+  repeated EventMetadata events = 1;
+
+  // Cursor for retrieving the next page.
+  // Reusing the same cursor returns the same page.
+  // Not set if there is no next page.
+  optional Cursor next_page_cursor = 2;
 }

@@ -25,13 +25,15 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1eWebAPI/trading_account_2.proto\x12\x11trading_account_2\x1a\x1fgoogle/protobuf/timestamp.proto\")\n\x0f\x41\x63\x63ountsRequest\x12\x16\n\x0esign_responses\x18\x01 \x01(\x08\"U\n\x0e\x41\x63\x63ountsReport\x12\x30\n\nbrokerages\x18\x01 \x03(\x0b\x32\x1c.trading_account_2.Brokerage\x12\x11\n\tsignature\x18\x02 \x01(\x0c\"\xc7\x01\n\tBrokerage\x12\n\n\x02id\x18\x01 \x02(\r\x12\x0c\n\x04name\x18\x02 \x02(\t\x12\x0c\n\x04type\x18\x04 \x01(\r\x12\x34\n\x0csales_series\x18\x03 \x03(\x0b\x32\x1e.trading_account_2.SalesSeries\"\\\n\rBrokerageType\x12\x1a\n\x16\x42ROKERAGE_TYPE_REGULAR\x10\x01\x12\x16\n\x12\x42ROKERAGE_TYPE_SIM\x10\x02\x12\x17\n\x13\x42ROKERAGE_TYPE_DEMO\x10\x03\"Y\n\x0bSalesSeries\x12\x0e\n\x06number\x18\x01 \x02(\t\x12\x0c\n\x04name\x18\x02 \x02(\t\x12,\n\x08\x61\x63\x63ounts\x18\x03 \x03(\x0b\x32\x1a.trading_account_2.Account\"\x81\x06\n\x07\x41\x63\x63ount\x12\x12\n\naccount_id\x18\x01 \x02(\x11\x12 \n\x18\x62rokerage_account_number\x18\x02 \x02(\t\x12\x0c\n\x04name\x18\x03 \x02(\t\x12\x1b\n\x13last_statement_date\x18\x04 \x02(\x12\x12\x14\n\x0cis_view_only\x18\x05 \x01(\x08\x12\x17\n\x0fis_unauthorized\x18\x06 \x01(\x08\x12!\n\x19\x61\x63\x63ount_connection_status\x18\x08 \x01(\r\x12K\n\'account_connection_status_utc_timestamp\x18\t \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x17\n\x0f\x63ontributor_ids\x18\n \x03(\t\x12*\n\"pre_trade_mid_market_mark_required\x18\x0b \x01(\x08\x12\x1f\n\x17\x61llow_external_accounts\x18\x0c \x01(\x08\x12\x12\n\nis_omnibus\x18\r \x01(\x08\x12\x17\n\x0fis_group_member\x18\x0e \x01(\x08\x12\x19\n\x11\x66orce_care_orders\x18\x0f \x01(\x08\x12\x1d\n\x15\x63leared_by_statements\x18\x10 \x01(\x08\x12/\n\'supports_exchange_balances_subscription\x18\x11 \x01(\x08\x12\x30\n(supports_exchange_positions_subscription\x18\x12 \x01(\x08\"\xbf\x01\n\x17\x41\x63\x63ountConnectionStatus\x12%\n!ACCOUNT_CONNECTION_STATUS_OFFLINE\x10\x01\x12*\n&ACCOUNT_CONNECTION_STATUS_DISCONNECTED\x10\x02\x12(\n$ACCOUNT_CONNECTION_STATUS_CONNECTING\x10\x03\x12\'\n#ACCOUNT_CONNECTION_STATUS_CONNECTED\x10\x04J\x04\x08\x07\x10\x08\"\x1e\n\x1cLastStatementBalancesRequest\"K\n\x1bLastStatementBalancesReport\x12,\n\x08\x62\x61lances\x18\x01 \x03(\x0b\x32\x1a.trading_account_2.Balance\"\xf2\x01\n\x07\x42\x61lance\x12\n\n\x02id\x18\x01 \x02(\x11\x12\x12\n\naccount_id\x18\x02 \x02(\x11\x12\x16\n\x0estatement_date\x18\x03 \x02(\x12\x12\x10\n\x08\x63urrency\x18\x04 \x02(\t\x12\x0f\n\x07\x62\x61lance\x18\x05 \x02(\x01\x12\x13\n\x0btotal_value\x18\x06 \x02(\x01\x12\x0b\n\x03ote\x18\x07 \x02(\x01\x12\x0b\n\x03upl\x18\x08 \x02(\x01\x12\x0b\n\x03mvo\x18\t \x02(\x01\x12\x13\n\x0b\x63\x61sh_excess\x18\n \x02(\x01\x12\x12\n\ncollateral\x18\x0b \x02(\x01\x12\x16\n\x0einitial_margin\x18\x0c \x02(\x01\x12\x0f\n\x07\x64\x65leted\x18\r \x01(\x08\"\x16\n\x14\x43urrencyRatesRequest\"b\n\x13\x43urrencyRatesReport\x12K\n\x18\x62rokerage_currency_rates\x18\x01 \x03(\x0b\x32).trading_account_2.BrokerageCurrencyRates\"\x98\x01\n\x16\x42rokerageCurrencyRates\x12\x14\n\x0c\x62rokerage_id\x18\x01 \x02(\r\x12\x17\n\x0fmaster_currency\x18\x02 \x02(\t\x12\x16\n\x0estatement_date\x18\x03 \x02(\x12\x12\x37\n\x0e\x63urrency_rates\x18\x04 \x03(\x0b\x32\x1f.trading_account_2.CurrencyRate\"F\n\x0c\x43urrencyRate\x12\x10\n\x08\x63urrency\x18\x02 \x02(\t\x12\x0c\n\x04rate\x18\x03 \x02(\x01\x12\x16\n\x0e\x64\x65\x63imal_places\x18\x04 \x01(\r\"\x1c\n\x1a\x43urrencyRateSourcesRequest\"l\n\x19\x43urrencyRateSourcesReport\x12O\n\x16\x62rokerage_rate_sources\x18\x01 \x03(\x0b\x32/.trading_account_2.BrokerageCurrencyRateSources\"z\n\x1c\x42rokerageCurrencyRateSources\x12\x14\n\x0c\x62rokerage_id\x18\x01 \x01(\r\x12\x44\n\x15\x63urrency_rate_sources\x18\x02 \x03(\x0b\x32%.trading_account_2.CurrencyRateSource\"\x81\x01\n\x12\x43urrencyRateSource\x12\x15\n\rbase_currency\x18\x01 \x01(\t\x12\x16\n\x0equote_currency\x18\x02 \x01(\t\x12\x1f\n\x17rate_source_contract_id\x18\x03 \x01(\r\x12\x1b\n\x13\x63onst_currency_rate\x18\x04 \x01(\x01')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1eWebAPI/trading_account_2.proto\x12\x11trading_account_2\x1a\x1fgoogle/protobuf/timestamp.proto\")\n\x0f\x41\x63\x63ountsRequest\x12\x16\n\x0esign_responses\x18\x01 \x01(\x08\"U\n\x0e\x41\x63\x63ountsReport\x12\x30\n\nbrokerages\x18\x01 \x03(\x0b\x32\x1c.trading_account_2.Brokerage\x12\x11\n\tsignature\x18\x02 \x01(\x0c\"\xc7\x01\n\tBrokerage\x12\n\n\x02id\x18\x01 \x02(\r\x12\x0c\n\x04name\x18\x02 \x02(\t\x12\x0c\n\x04type\x18\x04 \x01(\r\x12\x34\n\x0csales_series\x18\x03 \x03(\x0b\x32\x1e.trading_account_2.SalesSeries\"\\\n\rBrokerageType\x12\x1a\n\x16\x42ROKERAGE_TYPE_REGULAR\x10\x01\x12\x16\n\x12\x42ROKERAGE_TYPE_SIM\x10\x02\x12\x17\n\x13\x42ROKERAGE_TYPE_DEMO\x10\x03\"e\n\x0bSalesSeries\x12\n\n\x02id\x18\x04 \x01(\x11\x12\x0e\n\x06number\x18\x01 \x02(\t\x12\x0c\n\x04name\x18\x02 \x02(\t\x12,\n\x08\x61\x63\x63ounts\x18\x03 \x03(\x0b\x32\x1a.trading_account_2.Account\"\x80\x07\n\x07\x41\x63\x63ount\x12\x12\n\naccount_id\x18\x01 \x02(\x11\x12 \n\x18\x62rokerage_account_number\x18\x02 \x02(\t\x12\x0c\n\x04name\x18\x03 \x02(\t\x12\x1b\n\x13last_statement_date\x18\x04 \x02(\x12\x12\x14\n\x0cis_view_only\x18\x05 \x01(\x08\x12\x17\n\x0fis_unauthorized\x18\x06 \x01(\x08\x12!\n\x19\x61\x63\x63ount_connection_status\x18\x08 \x01(\r\x12K\n\'account_connection_status_utc_timestamp\x18\t \x01(\x0b\x32\x1a.google.protobuf.Timestamp\x12\x17\n\x0f\x63ontributor_ids\x18\n \x03(\t\x12*\n\"pre_trade_mid_market_mark_required\x18\x0b \x01(\x08\x12\x1f\n\x17\x61llow_external_accounts\x18\x0c \x01(\x08\x12\x12\n\nis_omnibus\x18\r \x01(\x08\x12\x17\n\x0fis_group_member\x18\x0e \x01(\x08\x12\x19\n\x11\x66orce_care_orders\x18\x0f \x01(\x08\x12\x1d\n\x15\x63leared_by_statements\x18\x10 \x01(\x08\x12/\n\'supports_exchange_balances_subscription\x18\x11 \x01(\x08\x12\x30\n(supports_exchange_positions_subscription\x18\x12 \x01(\x08\x12?\n\x12\x61\x63\x63ount_group_info\x18\x13 \x01(\x0b\x32#.trading_account_2.AccountGroupInfo\x12\x1a\n\x12is_managed_account\x18\x14 \x01(\x08\x12 \n\x18is_extended_side_allowed\x18\x15 \x01(\x08\"\xbf\x01\n\x17\x41\x63\x63ountConnectionStatus\x12%\n!ACCOUNT_CONNECTION_STATUS_OFFLINE\x10\x01\x12*\n&ACCOUNT_CONNECTION_STATUS_DISCONNECTED\x10\x02\x12(\n$ACCOUNT_CONNECTION_STATUS_CONNECTING\x10\x03\x12\'\n#ACCOUNT_CONNECTION_STATUS_CONNECTED\x10\x04J\x04\x08\x07\x10\x08\"V\n\x10\x41\x63\x63ountGroupInfo\x12\x17\n\x0fmain_account_id\x18\x01 \x01(\x11\x12\x12\n\ngroup_type\x18\x02 \x01(\r\x12\x15\n\raccount_count\x18\x03 \x01(\r\"\x1e\n\x1cLastStatementBalancesRequest\"K\n\x1bLastStatementBalancesReport\x12,\n\x08\x62\x61lances\x18\x01 \x03(\x0b\x32\x1a.trading_account_2.Balance\"\xf2\x01\n\x07\x42\x61lance\x12\n\n\x02id\x18\x01 \x02(\x11\x12\x12\n\naccount_id\x18\x02 \x02(\x11\x12\x16\n\x0estatement_date\x18\x03 \x02(\x12\x12\x10\n\x08\x63urrency\x18\x04 \x02(\t\x12\x0f\n\x07\x62\x61lance\x18\x05 \x02(\x01\x12\x13\n\x0btotal_value\x18\x06 \x02(\x01\x12\x0b\n\x03ote\x18\x07 \x02(\x01\x12\x0b\n\x03upl\x18\x08 \x02(\x01\x12\x0b\n\x03mvo\x18\t \x02(\x01\x12\x13\n\x0b\x63\x61sh_excess\x18\n \x02(\x01\x12\x12\n\ncollateral\x18\x0b \x02(\x01\x12\x16\n\x0einitial_margin\x18\x0c \x02(\x01\x12\x0f\n\x07\x64\x65leted\x18\r \x01(\x08\"\x16\n\x14\x43urrencyRatesRequest\"b\n\x13\x43urrencyRatesReport\x12K\n\x18\x62rokerage_currency_rates\x18\x01 \x03(\x0b\x32).trading_account_2.BrokerageCurrencyRates\"\x98\x01\n\x16\x42rokerageCurrencyRates\x12\x14\n\x0c\x62rokerage_id\x18\x01 \x02(\r\x12\x17\n\x0fmaster_currency\x18\x02 \x02(\t\x12\x16\n\x0estatement_date\x18\x03 \x02(\x12\x12\x37\n\x0e\x63urrency_rates\x18\x04 \x03(\x0b\x32\x1f.trading_account_2.CurrencyRate\"F\n\x0c\x43urrencyRate\x12\x10\n\x08\x63urrency\x18\x02 \x02(\t\x12\x0c\n\x04rate\x18\x03 \x02(\x01\x12\x16\n\x0e\x64\x65\x63imal_places\x18\x04 \x01(\r\"\x1c\n\x1a\x43urrencyRateSourcesRequest\"l\n\x19\x43urrencyRateSourcesReport\x12O\n\x16\x62rokerage_rate_sources\x18\x01 \x03(\x0b\x32/.trading_account_2.BrokerageCurrencyRateSources\"z\n\x1c\x42rokerageCurrencyRateSources\x12\x14\n\x0c\x62rokerage_id\x18\x01 \x01(\r\x12\x44\n\x15\x63urrency_rate_sources\x18\x02 \x03(\x0b\x32%.trading_account_2.CurrencyRateSource\"\x81\x01\n\x12\x43urrencyRateSource\x12\x15\n\rbase_currency\x18\x01 \x01(\t\x12\x16\n\x0equote_currency\x18\x02 \x01(\t\x12\x1f\n\x17rate_source_contract_id\x18\x03 \x01(\r\x12\x1b\n\x13\x63onst_currency_rate\x18\x04 \x01(\x01*\xd5\x01\n\x10\x41\x63\x63ountGroupType\x12\"\n\x1e\x41\x43\x43OUNT_GROUP_TYPE_UNSPECIFIED\x10\x00\x12)\n%ACCOUNT_GROUP_TYPE_BORROW_FROM_MASTER\x10\x01\x12,\n(ACCOUNT_GROUP_TYPE_JOIN_PURCHASING_POWER\x10\x02\x12 \n\x1c\x41\x43\x43OUNT_GROUP_TYPE_CO_MARGIN\x10\x03\x12\"\n\x1e\x41\x43\x43OUNT_GROUP_TYPE_ACCUMULATED\x10\x04')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'WebAPI.trading_account_2_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
+  _globals['_ACCOUNTGROUPTYPE']._serialized_start=2610
+  _globals['_ACCOUNTGROUPTYPE']._serialized_end=2823
   _globals['_ACCOUNTSREQUEST']._serialized_start=86
   _globals['_ACCOUNTSREQUEST']._serialized_end=127
   _globals['_ACCOUNTSREPORT']._serialized_start=129
@@ -41,31 +43,33 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_BROKERAGE_BROKERAGETYPE']._serialized_start=324
   _globals['_BROKERAGE_BROKERAGETYPE']._serialized_end=416
   _globals['_SALESSERIES']._serialized_start=418
-  _globals['_SALESSERIES']._serialized_end=507
-  _globals['_ACCOUNT']._serialized_start=510
-  _globals['_ACCOUNT']._serialized_end=1279
-  _globals['_ACCOUNT_ACCOUNTCONNECTIONSTATUS']._serialized_start=1082
-  _globals['_ACCOUNT_ACCOUNTCONNECTIONSTATUS']._serialized_end=1273
-  _globals['_LASTSTATEMENTBALANCESREQUEST']._serialized_start=1281
-  _globals['_LASTSTATEMENTBALANCESREQUEST']._serialized_end=1311
-  _globals['_LASTSTATEMENTBALANCESREPORT']._serialized_start=1313
-  _globals['_LASTSTATEMENTBALANCESREPORT']._serialized_end=1388
-  _globals['_BALANCE']._serialized_start=1391
-  _globals['_BALANCE']._serialized_end=1633
-  _globals['_CURRENCYRATESREQUEST']._serialized_start=1635
-  _globals['_CURRENCYRATESREQUEST']._serialized_end=1657
-  _globals['_CURRENCYRATESREPORT']._serialized_start=1659
-  _globals['_CURRENCYRATESREPORT']._serialized_end=1757
-  _globals['_BROKERAGECURRENCYRATES']._serialized_start=1760
-  _globals['_BROKERAGECURRENCYRATES']._serialized_end=1912
-  _globals['_CURRENCYRATE']._serialized_start=1914
-  _globals['_CURRENCYRATE']._serialized_end=1984
-  _globals['_CURRENCYRATESOURCESREQUEST']._serialized_start=1986
-  _globals['_CURRENCYRATESOURCESREQUEST']._serialized_end=2014
-  _globals['_CURRENCYRATESOURCESREPORT']._serialized_start=2016
-  _globals['_CURRENCYRATESOURCESREPORT']._serialized_end=2124
-  _globals['_BROKERAGECURRENCYRATESOURCES']._serialized_start=2126
-  _globals['_BROKERAGECURRENCYRATESOURCES']._serialized_end=2248
-  _globals['_CURRENCYRATESOURCE']._serialized_start=2251
-  _globals['_CURRENCYRATESOURCE']._serialized_end=2380
+  _globals['_SALESSERIES']._serialized_end=519
+  _globals['_ACCOUNT']._serialized_start=522
+  _globals['_ACCOUNT']._serialized_end=1418
+  _globals['_ACCOUNT_ACCOUNTCONNECTIONSTATUS']._serialized_start=1221
+  _globals['_ACCOUNT_ACCOUNTCONNECTIONSTATUS']._serialized_end=1412
+  _globals['_ACCOUNTGROUPINFO']._serialized_start=1420
+  _globals['_ACCOUNTGROUPINFO']._serialized_end=1506
+  _globals['_LASTSTATEMENTBALANCESREQUEST']._serialized_start=1508
+  _globals['_LASTSTATEMENTBALANCESREQUEST']._serialized_end=1538
+  _globals['_LASTSTATEMENTBALANCESREPORT']._serialized_start=1540
+  _globals['_LASTSTATEMENTBALANCESREPORT']._serialized_end=1615
+  _globals['_BALANCE']._serialized_start=1618
+  _globals['_BALANCE']._serialized_end=1860
+  _globals['_CURRENCYRATESREQUEST']._serialized_start=1862
+  _globals['_CURRENCYRATESREQUEST']._serialized_end=1884
+  _globals['_CURRENCYRATESREPORT']._serialized_start=1886
+  _globals['_CURRENCYRATESREPORT']._serialized_end=1984
+  _globals['_BROKERAGECURRENCYRATES']._serialized_start=1987
+  _globals['_BROKERAGECURRENCYRATES']._serialized_end=2139
+  _globals['_CURRENCYRATE']._serialized_start=2141
+  _globals['_CURRENCYRATE']._serialized_end=2211
+  _globals['_CURRENCYRATESOURCESREQUEST']._serialized_start=2213
+  _globals['_CURRENCYRATESOURCESREQUEST']._serialized_end=2241
+  _globals['_CURRENCYRATESOURCESREPORT']._serialized_start=2243
+  _globals['_CURRENCYRATESOURCESREPORT']._serialized_end=2351
+  _globals['_BROKERAGECURRENCYRATESOURCES']._serialized_start=2353
+  _globals['_BROKERAGECURRENCYRATESOURCES']._serialized_end=2475
+  _globals['_CURRENCYRATESOURCE']._serialized_start=2478
+  _globals['_CURRENCYRATESOURCE']._serialized_end=2607
 # @@protoc_insertion_point(module_scope)

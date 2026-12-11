@@ -9,8 +9,8 @@ import "common/shared_1.proto";
 // Real-time Collapsing level enumeration.
 // Collapsing is a mechanism of eliminating some intermediate quotes to present more up-to-date market data
 // instead of falling behind.
-// It is started dynamically by server if client is not able to consume all requested feed timely
-// e.g. because of a narrow network channel or client side hardware/ software issues.
+// It is started dynamically by the server if the client is not able to consume all requested feed timely
+// e.g., because of a narrow network channel or client side hardware/ software issues.
 //
 // * When real time price data in a session queue becomes >=1 seconds old (configurable) DOM collapsing is applied
 //   so per contract snapshot is sent at the end of the contract data messages.
@@ -20,60 +20,62 @@ import "common/shared_1.proto";
 //   so only last per contract Trade quotes are delivered.
 // * Quote representing Open, High or Low is always sent to the client regardless of current collapsing level.
 // * Quote representing Settlement is always sent to the client regardless of current collapsing level.
-// * If the difference between first and last quote in the queue reaches 60 (current setting) seconds 
+// * If the difference between first and last quote in the queue reaches 60 (current setting) seconds
 // (configurable with per user overrides for VIP access) the connection is closed with sending a special user message.
 //
-// The user can specify maximum allowed collapsing level, 
+// The user can specify maximum allowed collapsing level,
 // see Logon/RestoreOrJoinSession message's max_collapsing_level field, or SetCollapsingLevelRequest message.
-// Server will honor the setting, but still disconnect the user 
-// if the data in outgoing queue becomes 60 sec(current setting) old.
+// Server will honor the setting, but still disconnect the user
+// if the data in outgoing queue becomes 60 sec (current setting) old.
 //
 // CONCLUSION: In case of bad network conditions, the client has a choice:
 //
-// a) To receive more complete realtime data but risk being disconnected:
+// 1. To receive more complete real-time data but risk being disconnected:
 //    the lower chosen max_collapsing_level - the higher risk of disconnections.
 //
-// b) To receive collapsed but up-to-date realtime data and stay connected:
+// 2. To receive collapsed but up-to-date real-time data and stay connected:
 //    it is advised to leave field max_collapsing_level out, or set it to REAL_TIME_COLLAPSING_LEVEL_DOM_BBA_TRADES.
 //
 enum RealTimeCollapsingLevel
 {
-  // Collapsing is not not preferred.
+  // Collapsing is not preferred.
   REAL_TIME_COLLAPSING_LEVEL_NONE = 0;
 
   // DOM data is collapsed.
   REAL_TIME_COLLAPSING_LEVEL_DOM = 1;
 
-  // DOM and best bid/ ask quotes are collapsed delivering only last BBA but all trades.
+  // DOM and best bid/ask quotes are collapsed delivering only last BBA but all trades.
   REAL_TIME_COLLAPSING_LEVEL_DOM_BBA = 2;
 
-  // DOM, best bid/ ask and trades quotes are collapsed delivering only last values.
+  // DOM, best bid/ask and trades quotes are collapsed delivering only last values.
   REAL_TIME_COLLAPSING_LEVEL_DOM_BBA_TRADES = 3;
 }
 
 // Logon into the system and opening a new session.
-// Clients should either use user_name/password or access_token to enter the system.
+// Clients should either use user_name/password or access_token or partner_token to enter the system.
+//
+// Response: LogonResult.
 message Logon
 {
   // User login name.
-  // It is not used along with access_token.
+  // It is not used along with the access_token.
   optional string user_name = 1;
 
   // User's password.
-  // It is not used along with access_token.
+  // It is not used along with the access_token.
   optional string password = 2;
-
-  // Access token.
-  // It is not used along with user_name, password and one_time_password.
-  optional string access_token = 14;
-
-  // Token of the user externally authenticated by CQG partner.
-  // It is not used along with user_name, password and one_time_password.
-  // Mutually exclusive with access_token.
-  optional string partner_token = 19;
 
   // User's one time password, might be required according to the user's settings.
   optional string one_time_password = 3;
+
+  // Access token.
+  // It is not used along with the user_name, password and one_time_password.
+  optional string access_token = 14;
+
+  // Token of the user externally authenticated by CQG partner.
+  // It is not used along with the user_name, password and one_time_password.
+  // Mutually exclusive with access_token.
+  optional string partner_token = 19;
 
   // Private label identifies the Firm or Vendor that connects to the server. The value is ignored and taken from
   // access_token if it's specified. If neither access_token nor private_label is specified, the private_label is set
@@ -81,7 +83,7 @@ message Logon
   optional string private_label = 4;
 
   // Identifier of the client application as assigned by CQG. The value is ignored and taken from access_token
-  // if it's specified; otherwise the field value is required to be provided.
+  // if it's specified; otherwise, the field value is required to be provided.
   optional string client_app_id = 5;
 
   // Version of a client application.
@@ -89,49 +91,57 @@ message Logon
 
   // Optional field that indicates if possible concurrent sessions for this user should be forcedly dropped.
   // If it is set to false then Logon may fail with CONCURRENT_SESSION code.
-  // If it is omitted or set to true then concurrent sessions for this user will be dropped.
+  // If it is omitted or set to true, then concurrent sessions for this user will be dropped.
   optional bool drop_concurrent_session = 7;
 
   // Maximum allowed real-time market data collapsing level.
   // REAL_TIME_COLLAPSING_LEVEL_DOM_BBA_TRADES is the default allowed collapsing level.
-  // This field is associated with RealTimeCollapsingLevel enum type.
+  // This field is associated with the RealTimeCollapsingLevel enum type.
   // Only one of max_collapsing_level and market_data_bandwidth can be specified.
-  optional uint32 max_collapsing_level = 8;
+  //
+  // Source: RealTimeCollapsingLevel
+  optional uint32 max_collapsing_level = 8;  
+
+  // Real-time market data bandwidth limit (in KB per second).
+  // Only one of max_collapsing_level and market_data_bandwidth can be specified.
+  optional uint32 market_data_bandwidth = 12;
 
   // Current protocol version that is used by the client application.
   // It is strongly recommended for client applications
   // to put PROTOCOL_VERSION_MAJOR and PROTOCOL_VERSION_MINOR values from a used protocol file.
-  // If version information is not provided then Server assumes client uses 0.x version of the protocol
+  // If version information is not provided, then the server assumes client uses 0.x version of the protocol
   // and may disable some new protocol features.
+  //
+  // Source: ProtocolVersionMinor
   optional uint32 protocol_version_minor = 9;
+
+  // See: protocol_version_minor
+  //
+  // Source: ProtocolVersionMajor
   optional uint32 protocol_version_major = 10;
 
   enum SessionSetting
   {
     // Allows restoring session in case of an accidental disconnect (see RestoreOrJoinSession message).
-    // If the setting is not specified then termination of the last connection
+    // If the setting is not specified, then termination of the last connection
     // also terminates the session without ability to restore it.
     // For security reasons clients should not specify this setting without using the restore session functionality.
     SESSION_SETTING_ALLOW_SESSION_RESTORE = 1;
 
     // Allows other new connections to join the session (see RestoreOrJoinSession message) and work concurrently.
-    // If the setting is not specified then the session can have only one connection at each moment
+    // If the setting is not specified, then the session can have only one connection at each moment
     // and a new connection pushes the old one out (if the session restore is allowed).
     // For security reasons clients should not specify this setting without using join session functionality.
     SESSION_SETTING_ALLOW_SESSION_JOIN = 2;
   }
 
   // List of settings for a new session.
-  // This field is associated with SessionSetting enum type.
+  // This field is associated with the Logon.SessionSetting enum type.
   repeated uint32 session_settings = 11;
-
-  // Real-time market data bandwidth limit (in KB per second).
-  // Only one of max_collapsing_level and market_data_bandwidth can be specified.
-  optional uint32 market_data_bandwidth = 12;
 
   // Dialect ID for used symbols.
   // CQG dialect is used if omitted.
-  // Id for CQG dialect is 0.
+  // ID for CQG dialect is "0".
   // Please contact CQG to get the list of supported dialects.
   optional string dialect_id = 13;
 
@@ -140,14 +150,14 @@ message Logon
   // sure it stays the same across runs of the application installation on
   // a specific device or Web application in a specific browser on this
   // device. Possible approaches to get the value on the client side:
-  // http://clientjs.org/
+  // http://clientjs.org/,
   // https://developer.android.com/training/articles/user-data-ids.html
   optional string fingerprint = 15;
 
-  // Client's operating system (with version, e.g. "Windows 7" or "Android").
+  // Client's operating system (with version, e.g., "Windows 7" or "Android").
   optional string operating_system = 16;
 
-  // Client's browser name (if applicable, without version, e.g. "Chrome" or "Firefox").
+  // Client's browser name (if applicable, without version, e.g., "Chrome" or "Firefox").
   optional string browser = 17;
 
   // Client's device model (specific names for mobile, like "iPhone 7", or "PC" if not mobile/tablet).
@@ -159,25 +169,31 @@ message Logon
 
 // Result of the logon operation.
 // This is a common message used in both trader-level (LogonRoutineServer) and
-// account-level (AccountLogonRoutineServer) multi-step logon sequences as well
+// account-level (account_authorization_2.AccountLogonRoutineServer) multi-step logon sequences as well
 // as in the single step logon.
+//
+// Request: Logon.
+//
+// Relates to: LogonRoutineServer, account_authorization_2.AccountLogonRoutineServer
 message LogonResult
 {
   enum ResultCode
   {
-    //// success codes
+    /// success codes
+
     // User is logged in to the system.
     RESULT_CODE_SUCCESS = 0;
 
-    //// failure codes (100+)
+    /// failure codes (100+)
+
     // General failure.
     RESULT_CODE_FAILURE = 101;
 
-    // One-time password is required for this user but it was not sent, repeat logon
+    // One-time password is required for this user, but it was not sent, repeat logon
     // with one-time password.
     RESULT_CODE_NO_ONETIME_PASSWORD = 103;
 
-    // User password is expired, only change password operation is allowed.
+    // User password is expired; only changing the password operation is allowed.
     RESULT_CODE_PASSWORD_EXPIRED = 104;
 
     // Failed because this user has a concurrent session that is
@@ -188,7 +204,7 @@ message LogonResult
     RESULT_CODE_REDIRECTED = 106;
 
     // The negotiation rules for LogonRoutineClient have been violated,
-    // e.g. user has specified several fields at once in one message.
+    // e.g., user has specified several fields at once in one message.
     RESULT_CODE_ROUTINE_ERROR = 107;
 
     // Access token is expired already.
@@ -196,11 +212,12 @@ message LogonResult
   }
 
   // One of the logon result codes.
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the LogonResult.ResultCode enum type.
   required uint32 result_code = 1;
 
-  // Base time as ISO 8601 string (e.g. '2013-04-03T14:23:20')
-  // all other times are number of milliseconds from this base time.
+  // Base time as ISO 8601 string (e.g., '2013-04-03T14:23:20')
+  // all other times (fields like *_time, e.g., LogonResult.server_time)
+  // are number of milliseconds from this base time.
   required string base_time = 2;
 
   // Token of a new session if logon succeeded.
@@ -213,8 +230,9 @@ message LogonResult
   // URL for a client to reconnect in case of redirection.
   optional string redirect_url = 5;
 
-  // Current protocol version of server. Normally client application need nothing to do with it.
+  // Current protocol version of server. Normally client application needs nothing to do with it.
   required uint32 protocol_version_minor = 6;
+  // See: protocol_version_minor
   required uint32 protocol_version_major = 7;
 
   // Unique user identification.
@@ -223,31 +241,35 @@ message LogonResult
   // Time when the message was sent.
   required sint64 server_time = 9;
 
-  // Timeout of session inactivity, number of minutes. This is clients'
-  // responsibility to track activity and disable/close the session after
-  // the timeout.
+  // Timeout for session inactivity, in minutes. It is the client's responsibility 
+  // to track activity and disable or close the session after the timeout.
   optional uint32 inactivity_timeout = 10;
 }
 
-// Message for multi-step logon which user should use in case if it is required to use encoded password.
+// Message for multi-step logon which user should use in the case if it is required to use encoded password.
 // Multi-step logon sequence has the following steps:
-//      1) Client initiates logon negotiation by sending LogonRoutineClient.logon_init message to the server.
-//      2) Server sends one or more LogonRoutineServer.password_request messages (this step may repeat after step #3).
-//      3) Client sends list of LogonRoutineClient.password_response back to the server.
-//      4) Server optionally asks accept trader's agreement (LogonRoutineServer.trader_agreement_url).
-//      5) Client responds with LogonRoutineClient.trader_agreement_accepted equal to True
-//         if the user accepts agreement, False or LogonRoutineClient.abort_logon otherwise.
-//      6) Server sends LogonRoutineServer.logon_result as the final message of the negotiation with the results.
-//   Client may stop the negotiation by sending LogonRoutineClient.abort_logon message in response to any server
-//      LogonRoutineServer.password_request or LogonRoutineServer.trader_agreement_url requests.
-// NOTE: only one of fields has to be specified.
+//
+// 1. Client initiates logon negotiation by sending LogonRoutineClient.logon_init message to the server.
+// 2. The server sends one or more LogonRoutineServer.password_request messages (this step may repeat after step #3).
+// 3. Client sends list of LogonRoutineClient.password_response back to the server.
+// 4. The server optionally asks accept trader's agreement (LogonRoutineServer.trader_agreement_url).
+// 5. Client responds with LogonRoutineClient.trader_agreement_accepted equal to True
+//    if the user accepts agreement, False or LogonRoutineClient.abort_logon otherwise.
+// 6. The server sends LogonRoutineServer.logon_result as the final message of the negotiation with the results.
+//
+// Client may stop negotiation by sending LogonRoutineClient.abort_logon message in response to any server
+// LogonRoutineServer.password_request or LogonRoutineServer.trader_agreement_url requests.
+//
+// Note: Only one of the fields must be specified.
+//
+// Response: LogonRoutineServer.
 message LogonRoutineClient
 {
-  // Initiating of multi-step logon process by client.
+  // Initiating multi-step logon process by client.
   optional LogonInit logon_init = 1;
 
-  // List of passwords in response to request from server.
-  // The number of passwords in response should be equal to the number of passwords in request from server.
+  // List of passwords in response to request from the server.
+  // The number of passwords in response should be equal to the number of passwords in the request from the server.
   repeated PasswordResponse password_responses = 2;
 
   // True means user has accepted the trader agreement.
@@ -257,7 +279,11 @@ message LogonRoutineClient
   optional AbortRoutine abort_logon = 4;
 }
 
-// Response to the LogonRoutineClient message. Only one of fields is specified.
+// Response to the LogonRoutineClient message.
+//
+// Note: Only one of the fields must be specified.
+//
+// Request: LogonRoutineClient.
 message LogonRoutineServer
 {
   // Final message of the negotiation with the results.
@@ -266,38 +292,48 @@ message LogonRoutineServer
   // List of requested passwords.
   repeated PasswordRequest password_requests = 2;
 
-  // URL pointing to the location of help information for this version of agreement.
+  // URL pointing to the location of help information for this version of the agreement.
   // Specified if user should accept trader's agreement in order to continue logon process.
   optional string trader_agreement_url = 3;
 }
 
-// Message for multi-step password change which user should use in case if it is required to use encoded password.
+// Message for multi-step password change which user should use in the case if it is required to use encoded password.
 // Multi-step password change sequence has the following steps:
-//      1) Client initiates password change procedure by sending
-//         PasswordChangeRoutineClient.init_password_change to the server.
-//      2) Server sends one or more PasswordChangeRoutineServer.password_request messages
-//         (this step may repeat after step #3).
-//      3) Client sends list of PasswordChangeRoutineClient.password_response back to the server.
-//      4) Server sends PasswordChangeRoutineServer.password_change_result
-//         as the final message of the negotiation with the results.
-//         Client may stop the negotiation by sending
-//         PasswordChangeRoutineClient.abort_password_change message in response to any server
-//         PasswordChangeRoutineServer.password_request message.
-// NOTE: only one of fields has to be specified.
+//
+// 1. Client initiates password change procedure by sending
+//    PasswordChangeRoutineClient.init_password_change to the server.
+// 2. The server sends one or more PasswordChangeRoutineServer.password_request messages
+//    (this step may repeat after step #3).
+// 3. Client sends list of PasswordChangeRoutineClient.password_response back to the server.
+// 4. The server sends PasswordChangeRoutineServer.password_change_result
+//    as the final message of the negotiation with the results.
+//
+// Client may stop negotiation by sending PasswordChangeRoutineClient.abort_password_change
+// message in response to any server PasswordChangeRoutineServer.password_request message.
+//
+// Prerequisites: client must be logged in or receive LogonResult.result_code = RESULT_CODE_PASSWORD_EXPIRED.
+//
+// Note: Only one of the fields must be specified.
+//
+// Response: PasswordChangeRoutineServer.
 message PasswordChangeRoutineClient
 {
   // True means user has decided to initiate password changing procedure.
   optional bool init_password_change = 1;
 
   // List of passwords in response to request from server.
-  // The number of passwords in response should be equal to the number of passwords in request from server.
+  // The number of passwords in the response should be equal to the number of passwords in the request from the server.
   repeated PasswordResponse password_responses = 2;
 
   // Aborting of multi-step password change process by client.
   optional AbortRoutine abort_password_change = 3;
 }
 
-// Response to the PasswordChangeRoutineClient message. Only one of fields is specified.
+// Response to the PasswordChangeRoutineClient message.
+//
+// Note: Only one of the fields must be specified.
+//
+// Request: PasswordChangeRoutineClient.
 message PasswordChangeRoutineServer
 {
   // List of requested passwords.
@@ -307,7 +343,7 @@ message PasswordChangeRoutineServer
   optional PasswordChangeResult password_change_result = 2;
 }
 
-// This message indicates that user has decided to abort the logon or password change processes.
+// This message indicates that the user has decided to abort the logon or password change processes.
 message AbortRoutine
 {
   // Reason of logon or password change routine abort.
@@ -353,19 +389,17 @@ message PasswordRequest
     // New password that user wants to use. Can be specified only in result of PasswordChangeRoutineClient.
     PASSWORD_TYPE_NEW_STATIC = 3;
 
-    // Currently used password and new password that user wants to use.
-    // Can be specified only in result of PasswordChangeRoutineClient.
-    PASSWORD_TYPE_CUR_AND_NEW_STATIC = 4;
-
-    // Non-password request with question e.g. "What is your favorite pet?".
+    // Non-password request with question e.g., "What is your favorite pet?".
     PASSWORD_TYPE_TEXT = 5;
+
+    reserved 4;
   }
 
   // ID of a request.
   required uint32 request_id = 1;
 
-  // Type of password which server requests from the user.
-  // This field is associated with PasswordType enum type.
+  // Type of password which the server requests from the user.
+  // This field is associated with the PasswordType enum type.
   required uint32 password_type = 2;
 
   // Commonly understood code that can be used to show an additional localized prompt for certain password types.
@@ -373,7 +407,8 @@ message PasswordRequest
 
   // Alternate English text for clients which do not recognize user_prompt_type.
   // This text can be displayed as-is to the user.
-  // NOTE: user_prompt_type and user_prompt_type_alt are a pair (so either none or both are provided).
+  //
+  // Note: User_prompt_type and user_prompt_type_alt are a pair (so either none or both are provided).
   optional string user_prompt_type_alt = 4;
 
   // Text that should be displayed to the user as-is along with the localized prompt implied by user_prompt_type.
@@ -387,9 +422,9 @@ message PasswordRequest
   repeated Encoding encodings = 6;
 
   // Tells client whether server supports client-controlled, optional storage of this
-  // password value for use in future logons. If true, and client wants the value it
+  // password value for use in future logons. If true, and the client wants the value it
   // submits to be stored by the server (it can either prompt user to decide, or decide
-  // automatically), then client should set corresponding PasswordResponse.store=true.
+  // automatically), then the client should set corresponding PasswordResponse.store=true.
   // Only sent during logon sequence, not during password change sequence.
   optional bool can_store_password = 7;
 
@@ -413,19 +448,19 @@ message PasswordResponse
   required string encoding_type = 2;
 
   // User's password encoded with specified encoding method.
-  // Note: server ignores this attribute when use_stored=true.
+  // Note: Server ignores this attribute when use_stored=true.
   optional string password = 3;
 
   // True means ignore the value supplied in password and use the server's
-  // stored value instead. Note: client should only send when corresponding
+  // stored value instead. Note: Client should only send when corresponding
   // PasswordRequest.password_is_stored=true.
   optional bool use_stored = 4;
 
   // True means client requests server to store this password value for use in future
   // logons, overwriting any existing stored value. False or empty means client requests
-  // server to use this password value only for this login AND to clear any
-  // existing stored value. Note: client should only send when corresponding
-  // PasswordRequest.can_store_password=true.
+  // server to use this password value only for this login AND to clear any existing stored value.
+  //
+  // Note: Client should only send when corresponding PasswordRequest.can_store_password=true.
   // Server ignores this attribute when use_stored=true.
   optional bool store = 5;
 }
@@ -433,8 +468,8 @@ message PasswordResponse
 // Description of the encoding method.
 message Encoding
 {
-  // Commonly understood string that identifies the encoding method.
-  // The following encodings are available: "none", "ds3_rsa", "isprint_e2ee".
+  // A string that identifies the encoding method.
+  // Currently, the only available encoding is "none".
   required string encoding_type = 1;
 
   // The priority for this encoding, value 1 is highest priority, 2 is next priority, etc.
@@ -456,13 +491,19 @@ message EncodingParameter
 
 // Client request to restore session because of accidental disconnect
 // or to join additional concurrent connection to existing session.
-// This message allows to avoid prompting user for [one-time] password.
-// In case of session restore client application has to [re-]subscribe and [re-]request necessary data.
+// This message allows to avoid prompting user for (one-time) password.
+// In case of session restore client application has to (re-)subscribe and (re-)request necessary data.
 // Permissions to use this functionality is regulated
 // by ALLOW_SESSION_RESTORE/ALLOW_SESSION_JOIN session settings which are specified in Logon or LogonInit message.
+//
+// Limits: The number of concurrent joined sessions is 10 by default.
+//
+// Response: RestoreOrJoinSessionResult.
 message RestoreOrJoinSession
 {
-  // Token of the session to restore/join, it has limited lifetime after disconnect of the last connection.
+  // Token of the session to restore/join, it has limited lifetime after disconnecting of the last connection.
+  //
+  // Source: LogonResult.session_token.
   required string session_token = 1;
 
   // Private label identifies the Firm or Vendor that connects to the server,
@@ -475,37 +516,49 @@ message RestoreOrJoinSession
 
   // Maximum allowed real-time market data collapsing level.
   // REAL_TIME_COLLAPSING_LEVEL_DOM_BBA_TRADES is the default allowed collapsing level.
-  // This field is associated with RealTimeCollapsingLevel enum type.
+  // This field is associated with the RealTimeCollapsingLevel enum type.
   // Only one of max_collapsing_level and market_data_bandwidth can be specified.
+  //
+  // Source: RealTimeCollapsingLevel.
   optional uint32 max_collapsing_level = 4;
-
-  // Current protocol version that is used by the client application.
-  // It is strongly recommended for client applications
-  // to put PROTOCOL_VERSION_MAJOR and PROTOCOL_VERSION_MINOR values from a used protocol file.
-  // If version information is not provided
-  // then Server assumes client uses 0.x version of the protocol and may disable some new protocol features.
-  optional uint32 protocol_version_minor = 5;
-  optional uint32 protocol_version_major = 6;
 
   // Real-time market data bandwidth limit (in KB per second).
   // Only one of max_collapsing_level and market_data_bandwidth can be specified.
   optional uint32 market_data_bandwidth = 7;
+
+  // Current protocol version that is used by the client application.
+  // It is strongly recommended for client applications
+  // to put PROTOCOL_VERSION_MAJOR and PROTOCOL_VERSION_MINOR values from a used protocol file.
+  // If version information is not provided,
+  // then the server assumes client uses 0.x version of the protocol and may disable some new protocol features.
+  //
+  // Source: ProtocolVersionMinor.
+  optional uint32 protocol_version_minor = 5;
+
+  // See: protocol_version_minor
+  //
+  // Source: ProtocolVersionMajor.
+  optional uint32 protocol_version_major = 6;
 }
 
 // Result of session restore or join attempt.
+//
+// Request: RestoreOrJoinSession.
 message RestoreOrJoinSessionResult
 {
   enum ResultCode
   {
-    //// success codes
+    /// success codes
+
     // User is logged in to the system.
     RESULT_CODE_SUCCESS = 0;
 
-    //// failure codes (100+)
+    /// failure codes (100+)
+
     // General failure.
     RESULT_CODE_FAILURE = 104;
 
-    // Session is unknown to a server, client must perform standard logon procedure.
+    // The session is unknown to a server; client must perform standard logon procedure.
     RESULT_CODE_UNKNOWN_SESSION = 101;
 
     // User is not allowed to perform session restore/join or the maximum connection number has been exceeded.
@@ -516,10 +569,10 @@ message RestoreOrJoinSessionResult
   }
 
   // Session restore/join result.
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the ResultCode enum type.
   required uint32 result_code = 1;
 
-  // Session base time (see LogonResult.base_time).
+  // See: LogonResult.base_time.
   required string base_time = 2;
 
   // Optional failure details.
@@ -528,16 +581,19 @@ message RestoreOrJoinSessionResult
   // Time when the message was sent.
   required sint64 server_time = 4;
 
-  // Session default dialect ID for used symbols (see Logon.dialect_id).
+  // Session default dialect ID for used symbols.
+  //
+  // See: Logon.dialect_id.
   optional string dialect_id = 5;
 
-  // Timeout of session inactivity, number of minutes. This is clients'
-  // responsibility to track activity and disable/close the session after
-  // the timeout (see LogonResult.inactivity_timeout).
+  // Timeout for session inactivity, in minutes. It is the client's responsibility 
+  // to track activity and disable or close the session after the timeout.
   optional uint32 inactivity_timeout = 6;
 }
 
 // Notifies about joining of a concurrent connection to the session (see RestoreOrJoinSession).
+//
+// Relates to: RestoreOrJoinSession.
 message ConcurrentConnectionJoin
 {
   // Shows if new connection has been initiated by an application of the same type
@@ -546,14 +602,17 @@ message ConcurrentConnectionJoin
 }
 
 // Client request to logoff from the system and close the session.
+//
+// Response: LoggedOff.
 message Logoff
 {
   // Optional logoff reason.
   optional string text_message = 1;
 }
 
-// Server notification about closing user's session,
-// server closes connection after this message.
+// Server notification about closing user's session; the server closes the connection after this message.
+//
+// Request: Logoff.
 message LoggedOff
 {
   enum LogoffReason
@@ -573,8 +632,27 @@ message LoggedOff
   }
 
   // One of the logoff reasons.
-  // This field is associated with LogoffReason enum type.
+  // This field is associated with the LogoffReason enum type.
   required uint32 logoff_reason = 1;
+
+  enum ForcedLogoffReason
+  {
+    // Undefined forced logoff reason.
+    FORCED_LOGOFF_REASON_UNDEFINED = 0;
+
+    // Demo login has expired.
+    FORCED_LOGOFF_REASON_DEMO_LOGIN_EXPIRED = 1;
+
+    // Trader has performed another logon with drop_concurrent_session=true (see Logon, LogonInit messages)
+    // and client application type doesn't allow concurrency.
+    FORCED_LOGOFF_REASON_CONCURRENT_SESSION_LOGGED = 2;
+
+    // Trader session has been terminated from CAST.
+    FORCED_LOGOFF_REASON_CAST = 3;
+  }
+
+  // This field is associated with the ForcedLogoffReason enum type.
+  optional uint32 forced_logoff_reason = 4;
 
   // Optional logoff details.
   optional string text_message = 2;
@@ -584,6 +662,10 @@ message LoggedOff
 }
 
 // Message to change user's password.
+//
+// Prerequisites: client must be logged in or receive LogonResult.result_code = RESULT_CODE_PASSWORD_EXPIRED.
+//
+// Response: PasswordChangeResult.
 message PasswordChange
 {
   // Currently used password.
@@ -594,25 +676,29 @@ message PasswordChange
 }
 
 // Result of user password change (for PasswordChange and PasswordChangeRoutineClient messages).
+//
+// Request: PasswordChange.
 message PasswordChangeResult
 {
   // Password change result.
   enum ResultCode
   {
     /// success codes
+
     // User password is changed successfully.
     RESULT_CODE_SUCCESS = 0;
 
     /// failure codes (100+)
+
     // Incorrect user name or password.
     RESULT_CODE_FAILURE = 101;
 
     // The negotiation rules for PasswordChangeRoutineClient have been violated,
-    // e.g. user has specified several fields at once in one message.
+    // e.g., user has specified several fields at once in one message.
     RESULT_CODE_ROUTINE_ERROR = 102;
   }
 
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the ResultCode enum type.
   required uint32 result_code = 1;
 
   // Optional failure details.
@@ -621,9 +707,12 @@ message PasswordChangeResult
 
 // Request for temporary user name and password for demo.
 // Clients of ObtainDemoCredentials are responsible to verify provided e-mail
-// (e.g. by sending passwords by e-mail only) and prevent possible abuse.
-// ObtainDemoCredentials requests are accepted
-// only if client IP address is in the list of allowed IP addresses for service requests.
+// (e.g., by sending passwords by e-mail only) and prevent possible abuse.
+//
+// Prerequisites: The client's IP address must be in the list of allowed IP addresses,  
+// ensuring that only approved by CQG clients can execute the request.
+//
+// Response: ObtainDemoCredentialsResult.
 message ObtainDemoCredentials
 {
   // Identifier of the client application as assigned by CQG.
@@ -643,25 +732,28 @@ message ObtainDemoCredentials
   optional string private_label = 5;
 }
 
+// Request: ObtainDemoCredentials.
 message ObtainDemoCredentialsResult
 {
   // Password change result.
   enum ResultCode
   {
-    /// success codes (0 - 100)
+    /// success codes (0 - 99)
+
     RESULT_CODE_SUCCESS = 0;
 
     /// failure codes (100+)
+
     RESULT_CODE_FAILURE = 101;
   }
 
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the ResultCode enum type.
   required uint32 result_code = 1;
 
-  // demo user name.
+  // Demo user name.
   optional string user_name = 2;
 
-  // demo password.
+  // Demo password.
   optional string password = 3;
 
   // Optional details.
@@ -671,19 +763,21 @@ message ObtainDemoCredentialsResult
   // Required in case of success.
   optional sint32 user_id = 5;
 
-  // Expiration date/time in UTC as ISO 8601 string (e.g. '2013-04-03T14:23:20Z').
+  // Expiration date/time in UTC as ISO 8601 string (e.g., '2013-04-03T14:23:20Z').
   optional string expiration_utc = 6;
 }
 
 // Text message from server.
+// Message can be sent at any time and is not explicitly linked to any client request.
 message UserMessage
 {
   // Type of the message.
   enum MessageType
   {
-    // Critical error message. Informs the user of a significant problem on an exchange or within CQG infrastructure.
+    // Critical error message. Informs the user of a significant problem on an exchange or within the CQG
+    // infrastructure.
     // Possible problems: incomplete order or position information; a critical message from CQG Customer support;
-    // technical problems or news from an exchange; a critical message from exchange; do not logoff when this occurs.
+    // technical problems or news from an exchange; a critical message from exchange;
     // a critical problem loading trading or data enablements; protocol violation.
     MESSAGE_TYPE_CRITICAL_ERROR = 1;
 
@@ -691,7 +785,7 @@ message UserMessage
     // message from CQG Customer support.
     MESSAGE_TYPE_WARNING = 2;
 
-    // General information. Informs the user of an intermittent problem with the realtime data,
+    // General information. Informs the user of an intermittent problem with the real-time data,
     // or an informational message from CQG Customer support.
     MESSAGE_TYPE_INFO = 3;
 
@@ -699,7 +793,7 @@ message UserMessage
     MESSAGE_TYPE_LOG = 4;
   }
 
-  // This field is associated with MessageType enum type.
+  // This field is associated with the MessageType enum type.
   required uint32 message_type = 1;
 
   // Information about source of the message.
@@ -711,18 +805,23 @@ message UserMessage
   // Message text.
   required string text = 4;
 
-  // Optional time when this message is expired, it should be hidden from user after this time (UTC).
+  // Optional time when this message is expired, it should be hidden from the user after this time (UTC).
   optional sint64 expiration_utc_time = 5;
 }
 
 // Request information about user session.
-// UserSessionState requests are accepted
-// only if client ip address is in the list of allowed IP addresses for service requests.
+//
+// Prerequisites: The client's IP address must be in the list of allowed IP addresses,
+// ensuring that only approved by CQG clients can execute the request.
+//
+// Response: UserSessionStateResult.
 message UserSessionStateRequest
 {
+  // Source: LogonResult.session_token.
   required string session_token = 1;
 }
 
+// Request: UserSessionStateRequest.
 message UserSessionStateResult
 {
   // Session token from UserSessionStateRequest.
@@ -730,11 +829,13 @@ message UserSessionStateResult
 
   enum ResultCode
   {
-    //// success codes
+    /// success codes
+
     // Data for requested session is found.
     RESULT_CODE_SUCCESS = 0;
 
-    //// failure codes (100+)
+    /// failure codes (100+)
+
     // General failure.
     RESULT_CODE_FAILURE = 101;
 
@@ -745,16 +846,19 @@ message UserSessionStateResult
     RESULT_CODE_ACCESS_DENIED = 103;
   }
 
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the ResultCode enum type.
   required uint32 result_code = 2;
 
   /// User session information.
+
   optional sint32 user_id = 3;
   optional string username = 4;
 }
 
-// Ping request which can be initiated by any side to ensure connection is alive. Both client and
-// server sides must respond such request with Pong.
+// Ping request which can be initiated by any side to ensure connection is alive.
+// Both client and server sides must respond to such a request with Pong.
+//
+// Response: Pong.
 message Ping
 {
   // Token routed back in Pong response.
@@ -764,7 +868,9 @@ message Ping
   required sint64 ping_utc_time = 2;
 }
 
-// Pong response which must be sent in response on Ping request.
+// Pong response which must be sent in response to Ping request.
+//
+// Request: Ping.
 message Pong
 {
   // Token passed in Ping request.
@@ -779,24 +885,30 @@ message Pong
 
 // Message to change max collapsing level for real-time market data.
 // If "market_data_bandwidth" was set for the session in Logon or RestoreOrJoinSession message, the request will fail.
+//
+// Response: SetCollapsingLevelResult.
+//
+// Relates to: Logon, LogonInit.
 message SetCollapsingLevelRequest
 {
   // Max collapsing level.
-  // This field is associated with RealTimeCollapsingLevel enum type.
+  // This field is associated with the RealTimeCollapsingLevel enum type.
   // If max_collapsing_level is omitted then REAL_TIME_COLLAPSING_LEVEL_NONE will be used.
   optional uint32 max_collapsing_level = 1;
 }
 
-// Response to SetCollapsingLevelRequest
+// Request: SetCollapsingLevelRequest.
 message SetCollapsingLevelResult
 {
   enum ResultCode
   {
-    //// success codes
+    /// success codes
+
     // Maximum collapsing level has been successfully changed.
     RESULT_CODE_SUCCESS = 0;
 
-    //// failure codes (100+)
+    /// failure codes (100+)
+
     // General failure.
     RESULT_CODE_FAILURE = 101;
 
@@ -805,7 +917,7 @@ message SetCollapsingLevelResult
     RESULT_CODE_BANDWIDTH_IS_SET = 102;
   }
 
-  // This field is associated with ResultCode enum type.
+  // This field is associated with the ResultCode enum type.
   required uint32 result_code = 1;
 
   // Possible details of status or failure.
@@ -813,7 +925,7 @@ message SetCollapsingLevelResult
 
   // Current value of max collapsing level.
   // Field is set if result_code is RESULT_CODE_SUCCESS.
-  // If result_code is RESULT_CODE_SUCCESS and max_collapsing_level is omitted
+  // If result_code is RESULT_CODE_SUCCESS and max_collapsing_level is omitted,
   // it should be treated as a REAL_TIME_COLLAPSING_LEVEL_NONE value.
   optional uint32 max_collapsing_level = 3;
 }

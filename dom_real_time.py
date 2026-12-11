@@ -105,7 +105,7 @@ if __name__ == "__main__":
     contract_id = contract_metadata.contract_id
     correct_price_scale = contract_metadata.correct_price_scale
 
-    # Peform market data subscription
+    # Perform market data subscription
     msg_id += 1
     request_real_time(client, contract_id, msg_id, level=MarketDataSubscription.LEVEL_TRADES_BBA_DOM)
 

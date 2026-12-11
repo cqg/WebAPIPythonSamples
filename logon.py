@@ -14,8 +14,8 @@ user_name = ''
 password = ''
 
 def logon(client, user_name, password, 
-          client_app_id='WebApiTest', client_version='python-client-test-2-230',
-          protocol_version_major=2,protocol_version_minor = 230):
+          client_app_id='WebApiTest', client_version='python-client-test-2-303',
+          protocol_version_major=2,protocol_version_minor = 303):
     # create a client_msg based on the protocol.
     client_msg = ClientMsg()
     # initialize the logon message, there are four required parameters.
