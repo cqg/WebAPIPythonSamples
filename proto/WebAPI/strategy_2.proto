@@ -11,6 +11,10 @@ import "common/shared_1.proto";
 import "google/protobuf/timestamp.proto";
 
 // Request for algo strategies definitions.
+//
+// Limits: The number of simultaneous requests in processing is 100 per session by default.
+//
+// Response: AlgoStrategyDefinitionReport.
 message AlgoStrategyDefinitionRequest
 {
   // List of algo strategies to request definitions (abbreviations).
@@ -18,6 +22,8 @@ message AlgoStrategyDefinitionRequest
 }
 
 // Report with algo strategies definitions.
+//
+// Request: AlgoStrategyDefinitionRequest.
 message AlgoStrategyDefinitionReport
 {
   // List of algo strategy definitions for given abbreviations.
@@ -25,36 +31,77 @@ message AlgoStrategyDefinitionReport
 }
 
 // Request to define a strategy as a contract.
+//
+// Limits: The request rate is 10000 per 24 hours per session by default.
+//
+// Prerequisites: user must have a special entitlement to define and use a synthetic strategy.
+// There are no special entitlements for an exchange strategies (UDS).
+//
+// Response: StrategyDefinitionReport.
 message StrategyDefinitionRequest
 {
   // Strategy to define.
   required strategy_definition_2.StrategyDefinition strategy_definition = 1;
 
-  // Account ID in CQG trade routing system.
+  // Account ID in the CQG trade routing system.
   // Some exchanges require an account ID in the process of defining a UDS. For those exchanges this is a
   // required field.
+  //
+  // Source: trading_accounts_2.Account.account_id.
   optional sint32 account_id = 2;
 
   // Exchange specific extra attributes.
-  // List of supported attributes can be found in document ExchangeExtraAttributesForStrategyDefinition.adoc.
+  // List of supported attributes can be found in document ExchangeExtraAttributesForStrategyDefinition.md.
   repeated shared_1.NamedValue exchange_extra_attributes = 3;
+
+  // Indicates whether the exchange strategy should be defined in simulation mode.
+  // Applicable for exchange strategies only.
+  optional bool is_simulated = 4;
+
+  // This field is meaningful only for synthetic strategies.
+  // By default, WebAPI server allows creating only tradable synthetic strategies. If you want to use a synthetic
+  // strategy for synthetic calculations (for example, spread-bar calculations), set this field to True.
+  optional bool allow_non_tradable_strategy = 5;
+
+  // Message originator location (i.e. geographic location)
+  // Some exchanges require this field in the process of defining a UDS. For those exchanges this is a
+  // required field.
+  // A request exceeding of the size limit (12 symbols) will be rejected.
+  optional string sender_location_id = 6;
+
+  // Message originator identifier (desk, trader etc).
+  // Some exchanges require this field in the process of defining a UDS. For those exchanges this is a
+  // required field.
+  // A request exceeding of the size limit (64 symbols) will be rejected.
+  optional string sender_operator_id = 7;
 }
 
 // Report of the contract metadata assigned to the strategy.
+//
+// Request: StrategyDefinitionRequest.
 message StrategyDefinitionReport
 {
   // Assigned strategy metadata.
+  //
   // Note: In case of exchange strategies field 'strategy_definition' in contract_metadata always matches the definition
   // received from the exchange, therefore it can be slightly different than field 'strategy_definition' in
   // StrategyDefinitionRequest.
+  //
   // Example: user wants to define UDS(A + B - C), but similar UDS(A - C + B) already exists on exchange.
   required metadata_2.ContractMetadata contract_metadata = 1;
+
+  // If the created strategy is not a tradable strategy, this field indicates the reason for this.
+  optional shared_1.Text reason_for_non_tradability = 2;
+
+  // Applied effective value of message originator identifier.
+  // Applicable for exchange strategies only.
+  optional string operator_id = 3;
 }
 
 // Describes a leg order fill that contributes to a synthetic strategy order fill.
 message StrategyLegFill
 {
-  // Order id for the leg order (the original OrderStatus.order_id)
+  // Order ID for the leg order (the original OrderStatus.order_id)
   required string leg_order_id = 1;
 
   // Leg_execution_id of the corresponding Trade message for the leg order fill.
@@ -72,47 +119,49 @@ message SyntheticHang
   // Unique hang identifier supplied by server.
   required sint32 hang_id  = 1;
 
-  // Note: use hung_qty field instead.
+  // Note: Use hung_qty field instead.
   optional uint32 uint32_hung_qty  = 2 [deprecated = true];
 
   // Quantity (of the synthetic strategy order) hung, 0 indicates that hang is resolved.
   optional cqg.Decimal hung_qty = 4;
 
   // Orders participating in a synthetic strategy order hang.
-  // Note: this is the original OrderStatus.order_id.
+  //
+  // Note: This is the original OrderStatus.order_id.
   repeated string order_ids = 3;
 }
 
-// Synthetic strategy order's outright properties.
+// Synthetic/algo/child order properties.
 message SyntheticStrategyProperties
 {
-  // Synthetic strategy trading parameters.
+  // Trading parameters for orders on synthetic strategies.
   optional StrategyTradingParameters strategy_trading_parameters = 1;
 
-  // Parent synthetic order id that led to this order's (automatic) placement;
-  // allows client to show the link to user.
-  // Note: this is the original synthetic order's ID (OrderStatus.order_id), not affected by any modifications.
-  optional string origin_order_id = 2;
-
-  // Id of the originally placed by trader root synthetic strategy order
-  // (The same as origin_order_id for the root immediate legs).
+  // ID of the root synthetic/algo order that was originally placed by trader.
+  //
+  // Note: This is the original ID (OrderStatus.order_id), not affected by order modifications.
   optional string root_order_id = 3;
 
-  // Note: use origin_node_number instead.
-  optional uint32 node_index = 4 [deprecated = true];
+  // ID of a parent synthetic/algo order that spawned this child order.
+  //
+  // Note: This is the same as root_order_id for immediate leg/child orders of the root order.
+  optional string origin_order_id = 2;
 
   // Node number of the synthetic order (specified by origin_order_id);
-  // allows client to associate the order which the message belogns to
+  // allows client to associate the order which the message belongs to
   // with a particular node of the parent synthetic strategy (either a leg or a nested strategy).
   // This is either LegDefinition.node_number or StrategyDefinition.node_number value.
   optional sint32 origin_node_number = 6;
 
-  // When released is set to true, it indicates that the synthetic strategy leg has been released for manual control.
-  // I.e. it is no longer linked to the synthetic strategy order.
+  // When released is set to true, indicates that this child order was detached
+  // from its parent order and eligible for modification/cancellation by trader.
   optional bool released = 5;
+
+  reserved 4;
 }
 
 // Defines how a placed synthetic strategy order will be executed.
+// Also used for UDS and native strategies for specifying leg_parameters.
 message StrategyTradingParameters
 {
   // Parameters applied only to a MKT order.
@@ -134,15 +183,14 @@ message StrategyTradingParameters
 // Parameters associated with a concrete leg.
 message StrategyOrderLegParameters
 {
-  // Note: use node_path instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Path in the tree of the strategy from the root to the leg node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
-  // It is a required field in server message.
+  //
+  // Required: in server message.
   optional string node_path = 5;
 
-  // Account id to place an order on the leg. If not set, the account id of the order used instead.
+  // Account ID to place an order on the leg. If not set, the account ID of the order used instead.
+  // Can't be specified for UDS and native strategies.
   optional sint32 account_id = 2;
 
   // Specifies what the order is intended to do: open or close (reduce) a position. One of OpenCloseInstruction enum.
@@ -154,24 +202,36 @@ message StrategyOrderLegParameters
   // Speculation type of the leg order. One of SpeculationType enum.
   // If not set, the speculation type of the order used instead.
   optional uint32 speculation_type = 4;
+
+  // Extended side of the leg order.
+  //
+  // Source: order_side_2.OrderExtendedSide.
+  optional uint32 extended_side = 6;
+
+  // Locate ID of the leg order.
+  //
+  // Refer to the order_2.Order.locate_id field comment for additional details.
+  optional string locate_id = 7;
+
+  optional uint32 reserved1 = 1;
 }
 
 // Synthetic strategy MKT order parameters
 message StrategyMarketOrderParameters
 {
-  // Note: use node_path instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Path in the tree of the strategy from the root to the strategy node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
   // It is a required field in server message.
   optional string node_path = 5;
 
   // For Iceberg orders:
+  //
   // 'true' means replenish qty on the filled leg immediately upon receiving primary fill;
   // 'false' means to 'freeze' the filled leg (don't add any more qty to it) until SS order
-  //         is filled or its qty changes for some other reason, e.g. replace request.
+  //         is filled or its qty changes for some other reason, e.g., replace request.
   optional bool replenish_on_primary_fill = 2;
+
+  optional uint32 reserved1 = 1;
 }
 
 // LMT order parameters of the root or a nested strategy.
@@ -180,7 +240,7 @@ message StrategyLimitOrderParameters
   // Mode of overfill handling.
   enum OverfillMode
   {
-    // Overfills are allowed and managed by trader.
+    // Overfills are allowed and managed by the trader.
     OVERFILL_MODE_MANUAL = 1;
 
     // Overfills are allowed and must be hedged by the server according to strategy quantity ratios.
@@ -213,9 +273,6 @@ message StrategyLimitOrderParameters
     PRICING_METHOD_AVERAGE_ORDER_PRICE = 2;
   }
 
-  // Note: use node_path instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Path in the tree of the strategy from the root to the strategy node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
   // It is a required field in server message.
@@ -223,17 +280,18 @@ message StrategyLimitOrderParameters
 
   // Defines whether replenish quantity on primary fill or not.
   // For Iceberg orders:
-  //  'true' means replenish quantity on the filled leg immediately upon receiving primary fill;
-  //  'false' means to 'freeze' the filled leg (don't add any more qty to it) until SS order
-  //          is filled or its quantity changes for some other reason, e.g. replace request.
+  //
+  //  - 'true' means replenish quantity on the filled leg immediately upon receiving primary fill.
+  //  - 'false' means to 'freeze' the filled leg (don't add any more qty to it) until SS order
+  //     is filled or its quantity changes for some other reason, e.g., replace request.
   optional bool replenish_on_primary_fill = 2;
 
   // Defines mode of overfill handling for this limit SS order. One of OverfillMode enums.
-  // AUTOMATIC_HEDGING is default.
+  // OVERFILL_MODE_AUTOMATIC_HEDGING is default.
   optional uint32 overfill_mode = 3;
 
-  // Defines sizes of what leg orders must be aligned to strategy lots.One of AlignToStrategyLots enums.
-  // NONE is default.
+  // Defines sizes of what leg orders must be aligned to strategy lots. One of AlignToStrategyLots enums.
+  // ALIGN_TO_STRATEGY_LOTS_NONE is default.
   optional uint32 align_to_strategy_lots = 4;
 
   // The way prices for secondary leg orders are calculated. One of PricingMethod enums.
@@ -248,6 +306,8 @@ message StrategyLimitOrderParameters
 
   // Number of incomplete (hung) strategy lots that don't block next iceberg slice.
   optional double iceberg_hung_lots_limit = 8;
+
+  optional uint32 reserved1 = 1;
 }
 
 // STP order parameters of the root or a nested strategy.
@@ -263,22 +323,23 @@ message StrategyStopOrderParameters
     STOP_SIDE_ASK = 2;
   }
 
-  // Note: use node_path instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Path in the tree of the strategy from the root to the strategy node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
-  // It is a required field in server message.
+  //
+  // Required: in server message.
   optional string node_path = 4;
 
   // The side of strategy price that STP orders watch for. One of StopSide enums.
   required uint32 stop_side = 2;
 
   // For Iceberg orders:
-  //  'true' means replenish qty on the filled leg immediately upon receiving primary fill;
-  //  'false' means to 'freeze' the filled leg (don't add any more qty to it) until SS order
-  //          is filled or its qty changes for some other reason, e.g. replace request.
+  //
+  //  - 'true' means replenish qty on the filled leg immediately upon receiving primary fill.
+  //  - 'false' means to 'freeze' the filled leg (don't add any more qty to it) until SS order
+  //     is filled or its qty changes for some other reason, e.g., replace request.
   optional bool replenish_on_primary_fill = 3;
+
+  optional uint32 reserved1 = 1;
 }
 
 message StrategyAggregationParameters
@@ -287,7 +348,7 @@ message StrategyAggregationParameters
   enum AggrOverfillMode
   {
     // Minimize probability of overfills: don't place market taking LMT
-    // until existing market making LMT on other legs have quantity reduction acknowledge.
+    // until existing market making LMT on other legs have quantity reduction acknowledged.
     AGGR_OVERFILL_MODE_AVOID_OVERFILLS = 1;
 
     // Place market taking LMTs and then attempt to reduce market making LMT quantity on other legs.
@@ -302,9 +363,6 @@ message StrategyAggregationParameters
     AGGR_OVERFILL_MODE_PRESERVE_QUEUE_POSITION = 3;
   }
 
-  // Note: use node_path instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Path in the tree of the strategy from the root to the strategy node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
   // It is a required field in server message.
@@ -318,19 +376,18 @@ message StrategyAggregationParameters
 
   // Aggregation legs parameters.
   repeated AggregationLegDescription pattern_legs = 4;
+
+  optional uint32 reserved1 = 1;
 }
 
 // Description of aggregation strategy legs.
 message AggregationLegDescription
 {
-  // Note: use node_number instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Node number in the strategy definition the parameters are related to (LegDefinition.node_number value).
   // It is a required field in server message.
   optional sint32 node_number = 6;
 
-  // Note: use working_threshold instead.
+  // Note: Use working_threshold instead.
   optional uint32 uint32_working_threshold = 2 [deprecated = true];
 
   // Threshold value for available quotes quantity to be considered
@@ -342,6 +399,8 @@ message AggregationLegDescription
 
   // The leg is executed in market making mode.
   required MarketMakingParameters market_making_parameters = 4;
+
+  optional uint32 reserved1 = 1;
 }
 
 // Parameters for strategy price change depending on filled strategy size.
@@ -350,7 +409,7 @@ message PriceShifting
   // step (in ticks) of each price change.
   required int32 price_step = 1;
 
-  // Note: use filled_qty_delta instead.
+  // Note: Use filled_qty_delta instead.
   optional uint32 uint32_filled_qty_delta = 2 [deprecated = true];
 
   // Size of strategy order that must be filled to perform next change of strategy order price.
@@ -360,9 +419,6 @@ message PriceShifting
 // LMT order parameters for a leg.
 message LimitOrderLegDescription
 {
-  // Note: use node_number instead.
-  optional uint32 node_index = 1 [deprecated = true];
-
   // Node number in the strategy definition the parameters are related to (LegDefinition.node_number value).
   // It is a required field in server message.
   optional sint32 node_number = 12;
@@ -397,28 +453,31 @@ message LimitOrderLegDescription
   // Default is 1.
   optional double volume_multiplier = 9;
 
-  // Note: use work_threshold field instead.
+  // Note: Use work_threshold field instead.
   optional uint32 uint32_work_threshold = 10 [deprecated = true];
 
   // Tells the system to work the order if and only if
   // the available quantity in the monitored leg is and remains greater than this value.
   // Default is 0.
   optional cqg.Decimal work_threshold = 11;
+
+  optional uint32 reserved1 = 1;
 }
 
 // Parameters of LMT orders on a leg which is currently working.
 message PrimaryOrdersLimit
 {
-  // Mode of working primary orders with price far from market.
+  // Mode of working primary orders with the price far from the market.
   enum FarFromMarketMode
   {
-    // Primary orders will be canceled (won't be placed) if a new target price is far from market.
+    // Primary orders will be canceled (won't be placed) if a new target price is far from the market.
     FAR_FROM_MARKET_MODE_NO_ORDERS = 1;
 
-    // Primary orders will be moved away from market (will be left untouched) if a new target price is far from market.
+    // Primary orders will be moved away from the market (will be left untouched) if a new target price is far from
+    // the market.
     FAR_FROM_MARKET_MODE_MOVE_AWAY_ONLY = 2;
 
-    // Primary orders will be left untouched if current and a new target price are both far from market.
+    // Primary orders will be left untouched if current and a new target price are both far from the market.
     FAR_FROM_MARKET_MODE_DONT_MOVE = 3;
   }
 
@@ -440,7 +499,7 @@ message PrimaryOrdersLimit
     DOM_USAGE_MODE_FULL_SIZE_AVERAGE_PRICE = 4;
   }
 
-  // Note: use min_qty_increment field instead.
+  // Note: Use min_qty_increment field instead.
   optional uint32 uint32_min_qty_increment = 1 [deprecated = true];
 
   // Place an order only if the quantity available in the monitored leg is at least this much and
@@ -463,24 +522,24 @@ message PrimaryOrdersLimit
   optional uint32 queue_holders_distance = 4;
 
   // Indicates how far the market should run
-  // before maximizing size of a recently placed order that is now part of the group of stacked orders.
+  // before maximizing the size of a recently placed order that is now part of the group of stacked orders.
   // Must be less than queue_holders_min_size, default is 0.
   optional uint32 order_size_restore_threshold = 5;
 
-  // Note: use visible_qty field instead.
+  // Note: Use visible_qty field instead.
   optional uint32 uint32_visible_qty = 6 [deprecated = true];
 
   // Primary Iceberg order visible size in lots.
   optional cqg.Decimal visible_qty = 19;
 
-  // Note: use min_visible_qty field instead.
+  // Note: Use min_visible_qty field instead.
   optional uint32 uint32_min_visible_qty = 7 [deprecated = true];
 
   // Primary Iceberg order min visible size in lots.
   optional cqg.Decimal min_visible_qty = 20;
 
   // Maximal distance between the market price and the old/new limit price of working primary leg
-  // orders, which allows modifications of these orders' prices(in ticks).
+  // orders, which allows modifications of these orders' prices (in ticks).
   // Zero value is acceptable and means that the orders are modified at any distance.
   // 0 is default.
   optional uint32 working_orders_price_range = 8;
@@ -544,7 +603,7 @@ message PrimaryOrdersSniper
 // LMT secondary orders parameters.
 message SecondaryOrdersLimit
 {
-  // Offset to adjust secondary order price at the moment of place. Default is 0.
+  // Offset to adjust secondary order price at the moment of placement. Default is 0.
   optional double initial_offset = 1;
 }
 
@@ -566,7 +625,7 @@ message SecondaryOrdersPayUp
   // Condition to check that pointed time interval is passed.
   optional uint32 condition_timeout = 3;
 
-  // Note: use condition_absolute_volume field instead.
+  // Note: Use condition_absolute_volume field instead.
   optional uint32 uint32_condition_absolute_volume = 4 [deprecated = true];
 
   // Condition to check the opposite market volume.
@@ -588,7 +647,7 @@ message SecondaryOrdersTrailing
   // Peg that price must follow. One of Order.TrailingPeg enum.
   required uint32 trailing_peg = 2;
 
-  // Offset to adjust secondary order price at the moment of place.
+  // Offset to adjust secondary order price at the moment of placement.
   optional double initial_offset = 3;
 
   // Maximum distance to trail away from the initial price.
@@ -596,7 +655,7 @@ message SecondaryOrdersTrailing
 
   // One of the conditions below must be set.
 
-  // Note: use condition_absolute_volume field instead.
+  // Note: Use condition_absolute_volume field instead.
   optional uint32 uint32_condition_absolute_volume = 5 [deprecated = true];
 
   // Condition that checks the opposite market volume.
@@ -642,13 +701,13 @@ message MarketMakingParameters
   // Default is 0, the market making mode is turned off for the leg.
   optional double allocation_percent = 1;
 
-  // Note: use visible_qty instead.
+  // Note: Use visible_qty instead.
   optional uint32 uint32_visible_qty = 2 [deprecated = true];
 
-  // Note: use min_visible_qty instead.
+  // Note: Use min_visible_qty instead.
   optional uint32 uint32_min_visible_qty = 3 [deprecated = true];
 
-  // Note: use native_visible_qty instead.
+  // Note: Use native_visible_qty instead.
   optional uint32 uint32_native_visible_qty = 4 [deprecated = true];
 
   // Visible size in lots.
@@ -661,49 +720,63 @@ message MarketMakingParameters
   optional cqg.Decimal native_visible_qty = 7;
 }
 
-// Request to resolve previously reported hung quantity on a synthetic strategy order by
-// 1) placing orders to offset filled leg position(s) at current mkt price(s) and (simultaneously)
-// 2) cancelling the hung quantity.
+// Request to resolve previously reported hung quantity on a synthetic strategy order by:
+//
+// 1. placing orders to offset filled leg position(s) at current mkt price(s) and (simultaneously)
+// 2. cancelling the hung quantity.
 message SyntheticLiquidate
 {
-  // Id of an account that is used to place an order.
+  // ID of an account that is used to place an order.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 1;
 
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after the last modification.
+  //
+  // Source: latest order_2.OrderStatus.order_id received via a TradeSubscription
+  // with the order scope in the connection.
   required string order_id = 2;
 
-  // Id of the hang from the SyntheticHang message.
+  // ID of the hang from the SyntheticHang message.
+  //
+  // Source: SyntheticHang.hang_id from TransactionStatus.
   required sint32 hang_id = 3;
 
-  // Client side time when a request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 4 [deprecated = true];
 
   // Client side time when a request was submitted (UTC).
-  // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
+  // If specified it's used instead of when_utc_time field (at least one of these fields must be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 5;
 }
 
-// Request to resolve previously reported hung quantity on a synthetic strategy order by
-// 1) placing LMT orders to offset filled leg position(s) at their fill price(s) and (simultaneously)
-// 2) cancelling the hung quantity.
+// Request to resolve previously reported hung quantity on a synthetic strategy order by:
+//
+// 1. placing LMT orders to offset filled leg position(s) at their fill price(s) and (simultaneously)
+// 2. cancelling the hung quantity.
 message SyntheticScratch
 {
-  // Id of an account that is used to place an order.
+  // ID of an account that is used to place an order.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 1;
 
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after the last modification.
+  //
+  // Source: latest order_2.OrderStatus.order_id received via a TradeSubscription
+  // with the order scope in the connection.
   required string order_id = 2;
 
-  // Id of the hang from the SyntheticHang message.
+  // ID of the hang from the SyntheticHang message.
+  //
+  // Source: SyntheticHang.hang_id from TransactionStatus.
   required sint32 hang_id = 3;
 
-  // Client side time when a request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 4 [deprecated = true];
 
   // Client side time when a request was submitted (UTC).
-  // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
+  // If specified it's used instead of when_utc_time field (at least one of these fields must be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 5;
 }
 
@@ -711,21 +784,28 @@ message SyntheticScratch
 // (on either the entire order or previously reported hanging quantity on a synthetic strategy order).
 message GoMarket
 {
-  // Id of an account that is used to place an order.
+  // ID of an account that is used to place an order.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 1;
 
-  // Order id assigned by the server after the last modification.
+  // Order ID assigned by the server after the last modification.
+  //
+  // Source: latest order_2.OrderStatus.order_id received via a TradeSubscription
+  // with the order scope in the connection.
   required string order_id = 2;
 
-  // Id of the hang from the SyntheticHang message.
-  // This is a required field for a synthetic strategy order.
+  // ID of the hang from the SyntheticHang message.
+  //
+  // Source: SyntheticHang.hang_id from TransactionStatus.
+  //
+  // Required: yes, for a synthetic strategy order.
   optional sint32 hang_id = 3;
 
-  // Client side time when a request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 4 [deprecated = true];
 
   // Client side time when a request was submitted (UTC).
-  // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
+  // If specified it's used instead of when_utc_time field (at least one of these fields must be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 5;
 }
