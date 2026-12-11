@@ -1,0 +1,23 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// Slicer algo breaks a parent order into Num Slices children, rounding size where appropriate. Moving the
+// price of this parent also moves child prices.
+message Slicer
+{
+   optional TimeDuration duration = 10;
+   // Slice entry interval in seconds, zero means enter all at once.
+   // (<= 86400)
+   optional uint32 interval_in_seconds = 20;
+   // The number of slices to send, slices will be sized linearly with respect to this parameter.
+   // (>= 1)
+   required uint32 num_slices = 40;
+   required google.protobuf.Struct child = 100;
+}

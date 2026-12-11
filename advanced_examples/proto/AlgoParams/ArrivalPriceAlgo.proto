@@ -1,0 +1,69 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/CostModel.proto";
+import "AlgoParams/ImpactModel.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// Arrival price uses short-term volatility and other signals to balance price risk vs cost of liquidity.
+// Child orders can be sized based on market-by-order metrics or percent of volume parameters. Child orders
+// can contain Payup logic.
+// (requires: native)
+message ArrivalPrice
+{
+   enum EconomicModel
+   {
+      // Computes optimal working time based on volatility, liquidity.
+      Darby2021 = 0;
+      // skipped for now
+      // (requires: experimental)
+      AC2000 = 1;
+      // skipped for now
+      // (requires: experimental)
+      Darby24Ai = 2;
+   }
+
+   optional TimeDuration duration = 10;
+   // Price at which algo will indiscriminately take all posted liquidity until filled.
+   // (price in instrument units)
+   optional double i_would_price = 16 [default = 0];
+   // If true, allow for parameterizations of arrival price to result in orders not fully completing, default
+   // false.
+   optional bool allow_incomplete = 11 [default = false];
+   // How often to analyze the market, in seconds, default 1.
+   // (>= 0; <= 3600; increment 0.5)
+   optional double wake_interval_seconds = 12 [default = 1];
+   // Economic model to use during algo execution.
+   required ArrivalPrice.EconomicModel economic_model = 65;
+   // How algo controls size of each slice to reduce market impact. If incomplete executions are not allowed,
+   // restricted to Schedule.
+   required ImpactModel impact_model = 70;
+   // Tells algo to work either aggressively, sending some portion of slices as aggressive or optimistically
+   // by allowing the downstream Payup algo to choose.
+   required CostModel cost_model = 72;
+   // (DEPRECATED) Appetite (in points) for variance risk. Values greater than 0 extend the computed optimal
+   // working time.
+   // (fixed value "0.0"; deprecated, not used)
+   optional double slippage_tolerance = 75 [default = 0];
+   // Participation rate guidance factor.
+   // (> 0; <= 1)
+   optional double percent_of_volume = 80;
+   // (DEPRECATED) Short-term volatility override, affects optimal working time.
+   // (fixed value "0.0"; deprecated, not used)
+   optional double vol_override = 90;
+   // (DEPRECATED) Short-term drift override in points, affects optimal working time.
+   // (fixed value "0.0"; deprecated, not used)
+   optional double drift_override = 92;
+   // Use this parameter to force the algo to execute over at least this amount of time in minutes.
+   optional double min_duration = 95 [default = 0];
+   // Aggressivity parameter. Positive values push volume toward the end of the trading horizon, negative
+   // numbers push toward the beginning. Value range is: [-10; +10]
+   // (>= -10; <= 10; precision 3 decimals)
+   optional double gamma_factor = 96 [default = 0];
+   required google.protobuf.Struct child = 100;
+}

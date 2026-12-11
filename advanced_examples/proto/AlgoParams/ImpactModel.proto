@@ -1,0 +1,20 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+
+package bts.algo.params;
+
+enum ImpactModel
+{
+   // Place inconspicuously-sized orders based on order population at best level.
+   Mbo = 0;
+   // Limit participation as a percentage of traded volume.
+   PovOnly = 1;
+   // Don't limit slice sizes.
+   Schedule = 2;
+   // skipped for now
+   // (requires: experimental)
+   ImpactAi = 3;
+}

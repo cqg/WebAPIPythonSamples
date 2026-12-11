@@ -13,7 +13,7 @@ message UserAttribute
   // Attribute value (optional for modification if attribute is deleted).
   optional string value = 2;
 
-  // True if attribute has to be deleted during modify operation.
+  // True if attribute must be deleted during modify operation.
   optional bool deleted = 3;
 }
 
@@ -21,13 +21,18 @@ message UserAttribute
 message ModifyUserAttributes
 {
   // ID of the order chain.
+  //
+  // Source: order_2.OrderStatus.chain_order_id received via a TradeSubscription with the order scope in the connection.
   required string chain_order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: order_2.Order.account_id
   required sint32 account_id = 2;
 
   // List of attributes to modify.
-  // See Order.user_attribute for additional description.
+  //
+  // Relates to: order_2.Order.user_attributes.
   repeated UserAttribute user_attributes = 3;
 
   // Flag used by the client for marking the user attributes checked/unchecked.

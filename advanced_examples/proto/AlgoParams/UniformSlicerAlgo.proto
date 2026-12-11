@@ -1,0 +1,31 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// Uniform slicer launches new child order of fixed size each fixed time interval until whole parent quantity
+// is working, parent is completely filled or order duration is expired. This algo also provides option to
+// have only single working child order at a time.
+message UniformSlicer
+{
+   optional TimeDuration duration = 10;
+   // Slice entry interval in seconds, should be greater than zero.
+   // (> 0; <= 86400)
+   optional uint32 interval_in_seconds = 20;
+   // "Child Size":
+   // Size of child order algo will be launching each slice interval except, probably, last slice which can be
+   // smaller if order remaining quantity is less than child size. Zero value means launch whole parent's
+   // quantity at once.
+   optional uint32 order_size_override = 30;
+   // Specifies whether single working child order is allowed at each moment of algo order execution. When
+   // single child is allowed and working child is not filled during its time interval that child will be
+   // cancelled at the start of next time interval and new child will be launched after previous child
+   // cancellation is acknowledged.
+   optional bool single_working_child_allowed = 40;
+   required google.protobuf.Struct child = 100;
+}

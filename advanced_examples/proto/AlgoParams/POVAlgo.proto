@@ -1,0 +1,25 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// POV algo executes order in defined time range by slices with each slice's size calculated as fraction of
+// market volume of previous wake interval.
+// (requires: native)
+message POV
+{
+   optional TimeDuration duration = 10;
+   // Participation rate as a percent, 0.2 means 20%.
+   // (>= 0; <= 1)
+   required double percent_of_volume = 20;
+   // Wake Interval Seconds - time interval between two consecutive attempts to launch new slice.
+   // (>= 1; <= 86400)
+   required uint32 wake_interval_seconds = 30;
+   required google.protobuf.Struct child = 100;
+   required google.protobuf.Struct immediate = 101;
+}

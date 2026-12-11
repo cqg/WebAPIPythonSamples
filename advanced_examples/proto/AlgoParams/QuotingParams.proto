@@ -1,0 +1,40 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+
+package bts.algo.params;
+
+message QuotingParams
+{
+   enum Model
+   {
+      // Try to be best and allow opposite side crossing.
+      JoinOrBetterOrCross = 0;
+      // Send order only when opposite side price matches.
+      SniperCrossOnly = 1;
+      // Try to be best but don't cross opposite side.
+      JoinOrBetter = 2;
+      // Only join current best on same side.
+      JoinOnly = 3;
+   }
+
+   // Quoting model.
+   optional QuotingParams.Model model = 10 [default = JoinOrBetterOrCross];
+   // "Active Range Ticks":
+   // Don't work order that is farther from best more than this number of ticks. Zero means that work only
+   // best level.
+   // (<= 1000)
+   optional uint32 active_range = 20 [default = 2];
+   // Maximum number ticks to step back from computed price.
+   // (<= 1000)
+   optional uint32 max_back_ticks = 30 [default = 0];
+   // Delay price improvement from latest price worsening, milliseconds.
+   optional uint32 compete_delay_ms = 40 [default = 1000];
+   // Pause quoting after receiving a reject on a child order, milliseconds.
+   optional uint32 pause_on_reject_ms = 50 [default = 1000];
+   // Maximum allowed number of consecutive rejects on child orders.
+   // (>= 0)
+   optional uint32 max_consecutive_rejects = 60 [default = 5];
+}

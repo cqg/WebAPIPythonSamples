@@ -1,0 +1,18 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// PriceOffset algo sends a child-order/algo N ticks away from price sent to it on deploy. It has no effect on
+// updates and passes them through.
+message PriceOffset
+{
+   // Initial placement of child orders relative to order price. 0 means join price, -1 means one tick better
+   // (as in a higher bid, or lower ask).
+   optional int32 tick_offset = 1 [default = 0];
+   required google.protobuf.Struct child = 2;
+}

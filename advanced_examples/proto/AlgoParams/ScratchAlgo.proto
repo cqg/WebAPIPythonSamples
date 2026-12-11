@@ -1,0 +1,20 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/QuantityMeasure.proto";
+
+package bts.algo.params;
+
+// Scratch monitors the cumulative size on the same side. If that size falls below the threshold it will cross
+// the market, paying through enough levels to do all of its size.
+message Scratch
+{
+   // Upper threshold for same side quantity for algo to start scratching.
+   required bts.spark.QuantityMeasure scratch_threshold = 1;
+   // Number of ticks to pay through when scratching.
+   optional uint32 chase_ticks = 2 [default = 0];
+   required google.protobuf.Struct child = 10;
+}

@@ -1,0 +1,34 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/OnTrigger.proto";
+import "AlgoParams/TriggerPriceType.proto";
+
+package bts.algo.params;
+
+// OCO order initializes the child order as normal. It also prepares a 'hedge' or 'other' at the same time.
+// The child and the hedge order quantities are managed with OCO semantics: when one fills the other's
+// quantity is reduced. Hedge order is launched if stop condition is met and main child has not been filled at
+// that moment. Stop price is determined as Stop Ticks improvement from algo price, hedging order price is
+// determined basing chosen stop trigger behavior: stop price when trigger behavior is Limit, stop price
+// improved with Stop Payup Ticks when StaticPayup, Payup algo when trigger behavior is payup algo
+message OCO
+{
+   // Price offset in ticks for calculating stop condition price. 0 - means same price, 1 - means one tick
+   // better than algo order price.
+   required uint32 stop_ticks = 1;
+   // Price offset in ticks for calculating hedging (stop) order price. 0 - means same price as stop price, 1
+   // - means one tick better than stop price. Used when stop order's trigger behavior is StaticPayup.
+   required uint32 stop_payup_ticks = 4;
+   // How triggered stop order shall be executed.
+   required OnTrigger on_stop_trigger = 5 [default = Limit];
+   // "Stop Trigger Price Type":
+   // Type of price for stop order to react upon, for example opposite.
+   optional TriggerPriceType price_type = 6 [default = LAST_TRADE_PRICE];
+   required google.protobuf.Struct child = 2;
+   required google.protobuf.Struct stop = 3;
+   required google.protobuf.Struct payup_template = 100;
+}

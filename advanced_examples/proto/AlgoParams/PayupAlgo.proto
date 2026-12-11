@@ -1,0 +1,84 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Payup comprises several models designed to work orders at best levels and pay up based on a variety of
+// statistical factors in attempt to save implicit trading costs by buying at the bid or selling at the offer.
+// This logic is featured in many other algos and it is also its own simple algo.
+message Payup
+{
+   enum PayupModel
+   {
+      // Pay up only if a parent scheduling algorithm forces.
+      None = 0;
+      // Pay up if the OppositeInsideSize is <= MySize*OppositeSizeRatio OR OppositeInsideSize <
+      // OppositeSizeRaw.
+      Simple = 1;
+      // Pay up if the probability of the market turning in our favor is less than SuccessProbability OR if
+      // the conditions above in Simple mode obtain.
+      // (deprecated, not used)
+      Imbalance = 2;
+      // Pay up immediately, through multiple levels, until complete.
+      Immediate = 3;
+      // Pay up if the probability of the market NOT turning against us in the next time period is less than
+      // SuccessProbability OR if the conditions above in Simple mode obtain. Join a new market if the
+      // probability of the market reverting to the prior level is less than JoinThreshold.
+      FairQueue = 4;
+      // Pay up if the probability of the market NOT turning against us in the next time period is less than
+      // SuccessProbability GIVEN that the market is driven by an independent, latent theoretical process.
+      // Join a new market if the probability of the market reverting to the prior level is less than
+      // JoinThreshold.
+      TheoQueue = 5;
+      // (requires: experimental)
+      NeuralNet = 6;
+      // (requires: experimental)
+      MarkovMatrix = 7;
+      // (requires: experimental)
+      Weighted = 8;
+      // skipped for now
+      // (requires: experimental)
+      PayupAi = 9;
+   }
+
+   enum OnMiss
+   {
+      // Gets the slice done by crossing the bid / offer spread; default value.
+      AlwaysPayup = 0;
+      // Keep the order in queue unless the new bid or offer level is deemed probabilistically stable.
+      JoinIfStable = 1;
+   }
+
+   // Payup model to use.
+   required Payup.PayupModel payup_model = 5;
+   // Ratio of this order size to opposite inside size, used with Simple, FairQueue and TheoQueue payup
+   // models.
+   // (>= 0)
+   optional double opposite_size_ratio = 20 [default = 0];
+   // Raw opposite size threshold, used used with Simple, FairQueue and TheoQueue payup models.
+   // (>= 0)
+   optional int64 opposite_size_raw = 30 [default = 0];
+   // Maximum number of ticks to pay up. No maximum if not set.
+   optional uint32 max_chase_ticks = 2;
+   // Governs what happens when a payup opportunity is missed.
+   optional Payup.OnMiss on_miss = 7 [default = AlwaysPayup];
+   // Bias in sensitivity to up and down signals in the market, 0.0 (default) means no bias positive value
+   // means reduced sensitivity, negative - increased sensitivity.
+   // (>= -1; <= 1; increment 0.1)
+   optional double model_sensitivity = 11 [default = 0];
+   // (DEPRECATED) Probability of a passive fill threshold, used in FairQueue and TheoQueue models above.
+   // (fixed value "0.0"; deprecated, not used)
+   optional double success_probability = 10;
+   // (DEPRECATED) Probability threshold to join a new market after missing a Payup, used in FairQueue and
+   // TheoQueue models. Zero disables join.
+   // (fixed value "0.0"; deprecated, not used)
+   optional double join_threshold = 33;
+   // Retry PayUp after payup_retry_seconds if it is still working. Zero disables retry.
+   // (>= 0)
+   optional uint32 payup_retry_seconds = 40 [default = 0];
+   required google.protobuf.Struct child = 100;
+}

@@ -1,0 +1,22 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+
+package bts.algo.params;
+
+enum TriggerPriceType
+{
+   // Trigger on market bid price.
+   BID = 0;
+   // Trigger on market ask price.
+   ASK = 1;
+   // Trigger on last trade price equal to or better than trigger price
+   // (requires: native)
+   LAST_TRADE_PRICE = 2;
+   // Trigger on market bid price if selling, ask price if buying.
+   OPPOSITE = 5;
+   // Trigger on market bid price if buying, ask price if selling.
+   SAME = 6;
+}

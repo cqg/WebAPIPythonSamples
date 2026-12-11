@@ -1,0 +1,27 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// Child orders are sized either with size=[order_size_override], or an equal portion of the total quantity
+// divided by the number of intervals remaining (60*[max_duration_in_minutes]/[interval_in_seconds]). A new
+// order WILL BE launched before it's predecessor reaches a terminal state if the timer has elapsed. Child
+// orders are launched as market orders.
+message SimpleTimeSlicer
+{
+   optional TimeDuration duration = 10;
+   // Slice entry interval in seconds.
+   // (>= 0; <= 86400)
+   optional uint32 interval_in_seconds = 20;
+   // Set this field to set child order size manually, else order size is determined by interval and Max
+   // Duration.
+   optional uint32 order_size_override = 40;
+   // If true, order may not complete, default false.
+   optional bool allow_incomplete = 50 [default = false];
+   required google.protobuf.Struct child = 100;
+}

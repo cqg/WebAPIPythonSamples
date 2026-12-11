@@ -1,0 +1,34 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// The order does: 1. Defines synthetic strategy according to received order legs. 2. Send child order on the
+// defined strategy. Leg ratios of the strategy are computed from sizes of leg orders. Child algo order tree
+// must be suitable for trading synthetic strategy contract (bottom algo must be Spreader).
+// (requires: multileg)
+message InternalSpreader
+{
+   enum MarketDataType
+   {
+      MERGED = 0;
+      DIRECT = 1;
+   }
+
+   message LegParams
+   {
+      // (must not be 0)
+      required double price_multiplier = 3;
+      optional InternalSpreader.MarketDataType market_data_type = 4 [default = MERGED];
+   }
+
+   // Target price of child order to place on defined synthetic contract
+   required double target_price = 1;
+   // (array of legs)
+   repeated InternalSpreader.LegParams legs = 2;
+   required google.protobuf.Struct child = 3;
+}

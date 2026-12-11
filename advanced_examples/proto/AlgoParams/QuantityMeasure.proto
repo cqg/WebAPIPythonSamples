@@ -1,0 +1,19 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto3";
+
+package bts.spark;
+
+// Quantity given either as an absolute number of contracts or as a ratio.
+message QuantityMeasure
+{
+   oneof quantity
+   {
+      // Absolute quantity.
+      int64 absolute = 10;
+      // Quantity ratio.
+      double ratio = 20;
+   }
+}

@@ -1,0 +1,23 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/QuantityMeasure.proto";
+
+package bts.algo.params;
+
+// (requires: twosided, detach, overfill)
+message ProRata
+{
+   optional uint32 hedge_ticks = 1 [default = 0];
+   optional uint32 chase_ticks = 2 [default = 0];
+   required bts.spark.QuantityMeasure fill_limit = 5;
+   required bts.spark.QuantityMeasure stay_in_threshold = 6;
+   optional bool scratch_on_overfill = 7 [default = false];
+   optional bool stay_in = 8 [default = false];
+   required google.protobuf.Struct child = 10;
+   required google.protobuf.Struct hedge = 20;
+   required google.protobuf.Struct overfill_hedge = 30;
+}

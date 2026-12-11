@@ -1,0 +1,23 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Takes liquidity at a price level without showing size in a passive manner.
+message Sniper
+{
+   // Pause between orders in milliseconds
+   optional uint32 pause_between_orders_ms = 3 [default = 0];
+   // Initial placement of child orders relative to Price. 0 means no change, -1 means one tick worse.
+   optional int32 tick_offset = 5 [default = 0];
+   optional bool use_offset_immediately = 6 [default = false];
+   // This parameter tells the Algo Engine to generate child orders with the size of inputted value *
+   // available liquidity on the best level. 0.0 value disables this functionality.
+   // (>= 0)
+   optional double size_factor = 7 [default = 1];
+   required google.protobuf.Struct child = 2;
+}

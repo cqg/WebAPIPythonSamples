@@ -9,26 +9,43 @@ import "common/shared_1.proto";
 import "google/protobuf/timestamp.proto";
 
 // Subscription to market data.
-// If it is necessary to change subscription level client should send a new subscription request
+//
+// Prerequisites: client must have permission (allowed market data) to specified contract.
+//
+// Note: If it is necessary to change subscription level client should send a new subscription request
 // with the same contract ID but a new subscription level.
+//
+// Limits:
+//
+// 1. Number of subscriptions cannot exceed 200 simultaneous subscriptions per session by default.
+//    Subscriptions to options strikes (puts and calls) of the same option maturity
+//    are considered as a single subscription within the limit.
+//    Subscriptions to event contracts of the same event
+//    are considered as a single subscription within the limit.
+//
+// Responses: MarketDataSubscriptionStatus.
+//
+// Relates to: RealTimeMarketData.
 message MarketDataSubscription
 {
-  // Level or subscription.
+  // Level of subscription.
   enum Level
   {
     // Unsubscribe.
     LEVEL_NONE = 0;
 
     // Get only settlement quotes.
-    // NOTE: MarketValues will contain only settlements.
+    //
+    // Note: MarketValues will contain only settlements.
     LEVEL_SETTLEMENTS = 5;
 
     // Get only market values.
-    // Supported only for contracts with filled field ContractMetadata::end_of_day_delay.
-    // NOTE: Array of quotes, requests for quotation, corrections, detailed DOM,
+    //
+    // Note: Supported only for contracts with filled field ContractMetadata::end_of_day_delay.
+    // Array of quotes, requests for quotation, corrections, detailed DOM,
     // market state in RealTimeMarketData message will be always empty.
-    // NOTE: If current trading day is not yet available (see commentary to field 'end_of_day_delay' in message
-    // ContractMetadata), then MarketValues for today are provided the same way as if trading day was just started:
+    // If current trading day is not yet available (see commentary to field 'end_of_day_delay' in message
+    // ContractMetadata), then MarketValues for today are provided the same way as if the trading day was just started:
     // only required fields and yesterday prices are filled.
     LEVEL_END_OF_DAY = 6;
 
@@ -46,54 +63,72 @@ message MarketDataSubscription
     LEVEL_TRADES_BBA_DOM = 4;
 
     // LEVEL_TRADES_BBA_DOM + Order Details.
+    //
     // Note: Includes information for all orders (both implied and outright).
     LEVEL_TRADES_BBA_DETAILED_DOM = 7;
   }
 
-  // Contract ID to subscribe (see symbol resolution report).
-  // This is client's responsibility to re-subscribe in case of symbol resolution update.
+  // Contract ID to subscribe.
+  //
+  // Note: This is client's responsibility to re-subscribe in the case symbol resolution update,
+  // e.g. contract rollover (change of the most active contract).
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   required uint32 contract_id = 1;
 
-  // Subscription request id. Should be unique among currently processed requests.
-  // It is a required field.
+  // Subscription request ID.
+  //
+  // Note: Should be unique among currently processed requests.
+  //
+  // Required: yes.
   optional uint32 request_id = 14;
 
   // Subscription level.
-  // This field is associated with Level enum type.
+  //
+  // Note: This field is associated with Level enum type.
   // Result level will be available in MarketDataSubscriptionStatus.
+  //
+  // Source: MarketDataSubscription.Level.
   required uint32 level = 2;
 
   // Defines market values array in real-time market data snapshot.
-  // False or omitted means that snapshots will contain market values for most recent trading day only (if available).
-  // True means that snapshots may contain market values for several (up to 3) past trading days.
+  //
+  // Note: False or omitted means that snapshots will contain market values for most recent trading day only
+  // (if available). True means that snapshots may contain market values for several (up to 2) past trading days.
   optional bool include_past_market_values = 3;
 
   // Defines quotes array in real-time market data snapshot.
-  // See details in commentary for field RealTimeMarketData.quotes.
-  // Note: subscription with include_past_quotes=True may take longer.
+  //
+  // See: RealTimeMarketData.quotes.
+  //
+  // Note: Subscription with include_past_quotes=True may take longer.
   optional bool include_past_quotes = 5;
 
   // Defines session market values array in real-time market data snapshot.
-  // False or omitted means that snapshots will not contain session market values.
+  //
+  // Note: False or omitted means that snapshots will not contain session market values.
   // True means that snapshots may contain session market values for several sessions.
   optional bool include_session_market_values = 9;
 
   // Specifies that quotes and market values need to include yields.
-  // Result value will be available in MarketDataSubscriptionStatus.
+  //
+  // Note: Result value will be available in MarketDataSubscriptionStatus.
   // Re-subscription with the changed value of this parameter may lead to temporary disconnection
-  // of real-time market data (STATUS_CODE_DISCONNECTED).
+  // of real-time market data (MarketDataSubscriptionStatus.StatusCode.STATUS_CODE_DISCONNECTED).
   optional bool include_yields = 8;
 
   // Defines source contract quote price in real-time market data.
-  // scaled_source_price is provided only for best ask and best bid.
+  //
+  // Note: scaled_source_price is provided only for best ask and best bid.
   // Other quote types either have the same values as scaled_price for the contract or not supported.
-  // Note: Flag is ignored (considered as False) if the contract does not have a source contract.
+  // Flag is ignored (considered as False) if the contract does not have a source contract.
   // Re-subscription with the changed value of this parameter may lead to temporary disconnection
-  // of real-time market data (STATUS_CODE_DISCONNECTED).
+  // of real-time market data (MarketDataSubscriptionStatus.StatusCode.STATUS_CODE_DISCONNECTED).
   optional bool include_source_prices = 10;
 
-  // Whether need to include RFQ in real-time market data. By default server don't provide them.
-  // Result value will be available in MarketDataSubscriptionStatus.
+  // Whether need to include RFQ in real-time market data.
+  //
+  // Note: Result value will be available in MarketDataSubscriptionStatus.
   optional bool include_requests_for_quotation = 11;
 
   // Specifies that quotes need to include trade attributes.
@@ -105,13 +140,31 @@ message MarketDataSubscription
   // Specifies to include Off Market trade quotes in real-time market data.
   optional bool include_off_market_trades = 15;
 
-  // Optional OTC contributor ID for contributor specific data subscriptions.
+  // Optional contributor ID for contributor specific data subscriptions.
+  //
+  // See: metadata_2.ContributorMetadata.contributor_id.
+  //
+  // Note:
+  // WebAPI selects contributor parameters according to the next algorithm:
+  //
+  //  1. See if contract has a list of contributors (metadata_2.ContractMetadata.contributor_parameters).
+  //     If there are none then don’t use contributor ID for a subscription.
+  //  2. If there are contributors but contributor authorization is not required for contract’s exchange
+  //     then don’t use contributor ID for a subscription.
+  //  3. If authorization is required then find an overlap between account and contract contributors.
+  //     a. If there is only one contributor then use it.
+  //     b. If there are no contributors client subscription fails.
+  //     c. If there are more than one and client doesn't specify contributor ID, subscription fails
+  //        with MarketDataSubscriptionStatus.StatusCode.STATUS_CODE_CONTRIBUTOR_REQUIRED.
+  //
+  // See: metadata_2.ContributorMetadata.contributor_id.
   optional string contributor_id = 7;
 
   // Specifies that quotes and market values need to include currency prices used for price conversion.
+  //
   // Note: Flag is ignored (considered as False) if the contract does not have a source contract.
   // Re-subscription with the changed value of this parameter may lead to temporary disconnection
-  // of real-time market data (STATUS_CODE_DISCONNECTED).
+  // of real-time market data (MarketDataSubscriptionStatus.StatusCode.STATUS_CODE_DISCONNECTED).
   optional bool include_currency_rate = 16;
 
   enum DomType
@@ -127,9 +180,12 @@ message MarketDataSubscription
     DOM_TYPE_IMPLIED_AND_COMBINED = 2;
   }
 
-  // DOM data subscription type for level LEVEL_TRADES_BBA_DOM or LEVEL_TRADES_BBA_DETAILED_DOM.
-  // This field is associated with DomType enum type.
-  // Default value is DOM_TYPE_COMBINED
+  // DOM data subscription type for level MarketDataSubscription.Level.LEVEL_TRADES_BBA_DOM
+  // or MarketDataSubscription.Level.LEVEL_TRADES_BBA_DETAILED_DOM.
+  //
+  // Source: MarketDataSubscription.DomType.
+  //
+  // Note: Default value is MarketDataSubscription.DomType.DOM_TYPE_COMBINED.
   optional uint32 dom_subscription_type = 17;
 
   // Specifies whether to include scaled premium price added to quote price.
@@ -141,22 +197,27 @@ message MarketDataSubscription
   reserved 4, 6;
 }
 
-// Subscription status
+// Subscription status.
+//
+// Requests: MarketDataSubscription.
 message MarketDataSubscriptionStatus
 {
   enum StatusCode
   {
     /// success codes (0 - 99)
+
     STATUS_CODE_SUCCESS = 0;
 
     // Currently subscription is disconnected.
+    //
     // Possible reasons: communication issues, metadata update, subscription parameters change.
-    // NOTE: Clients should not resubscribe in this case, the server will restore subscription with
+    // Clients should not resubscribe in this case, the server will restore subscription with
     // sending STATUS_CODE_SUCCESS status. If subscription can't be restored for some reason
     // one of the failure codes will be sent.
     STATUS_CODE_DISCONNECTED = 1;
 
     /// failure codes (100+)
+
     // General failure.
     STATUS_CODE_FAILURE = 101;
 
@@ -183,20 +244,29 @@ message MarketDataSubscriptionStatus
   }
 
   // Subscription contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   required uint32 contract_id = 1;
 
   // Subscription result.
-  // This field is associated with StatusCode enum type.
+  //
+  // Source: MarketDataSubscriptionStatus.StatusCode.
   required uint32 status_code = 2;
 
   // Effective subscription level.
-  // This field is associated with MarketDataSubscription.Level enum type.
-  // Note: when successfully subscribed to delayed DOM data, the reported level is LEVEL_TRADES_BBA_DOM,
-  // but actual DOM data may not yet be available and will be available later.
+  //
+  // Note: When successfully subscribed to delayed DOM data, the reported level is
+  // MarketDataSubscription.Level.LEVEL_TRADES_BBA_DOM, but actual DOM data may not yet be available
+  // and will be available later.
   // Level can be decreased if:
+  //
   //   1. the client is prohibited to get requested data;
-  //   2. Implied DOM is unavailable for an instrument and level LEVEL_TRADES_BBA_DOM or LEVEL_TRADES_BBA_DETAILED_DOM
-  //      was selected with DOM_TYPE_IMPLIED - it will be lowered to LEVEL_TRADES_BBA_VOLUMES;
+  //   2. Implied DOM is unavailable for an instrument and level MarketDataSubscription.Level.LEVEL_TRADES_BBA_DOM
+  //      or MarketDataSubscription.Level.LEVEL_TRADES_BBA_DETAILED_DOM was selected with
+  //      MarketDataSubscription.Level.DOM_TYPE_IMPLIED - it will be lowered to
+  //      MarketDataSubscription.Level.LEVEL_TRADES_BBA_VOLUMES;
+  //
+  // Source: MarketDataSubscription.Level.
   required uint32 level = 3;
 
   // Possible details of subscription failure.
@@ -206,47 +276,79 @@ message MarketDataSubscriptionStatus
   optional shared_1.Text details = 18;
 
   // Specifies whether past quotes are included into real-time market data snapshot or not.
-  // Always False if user didn't request past quotes.
+  //
+  // See: MarketDataSubscription.include_past_quotes.
+  //
+  // Note: Always False if user didn't request past quotes.
   optional bool past_quotes_included = 6;
 
   // Specifies whether intraday session market values are included into real-time market data or not.
+  //
+  // See: MarketDataSubscription.include_session_market_values.
   optional bool session_market_values_included = 10;
 
   // Specifies whether yields are included into real-time market data or not.
+  //
+  // See: MarketDataSubscription.include_yields.
+  //
+  // Note: Always False if user didn't request source contract quotes.
   optional bool yields_included = 9;
 
   // Specifies whether source contract prices are include into real-time market data or not.
-  // Always False if user didn't request source contract quotes.
+  //
+  // See: MarketDataSubscription.include_source_prices.
+  //
+  // Note: Always False if user didn't request source contract quotes.
   optional bool source_price_included = 11;
 
   // Specifies whether RFQs are included into real-time market data or not.
-  // Always False if user didn't request RFQs.
+  //
+  // See: MarketDataSubscription.include_requests_for_quotation.
+  //
+  // Note: Always False if user didn't request RFQs.
   optional bool requests_for_quotation_included = 12;
 
   // Specifies whether trade attributes included into real-time market data.
-  // Always False if user didn't request trade attributes.
+  //
+  // See: MarketDataSubscription.include_trade_attributes.
+  //
+  // Note: Always False if user didn't request trade attributes.
   optional bool trade_attributes_included = 13;
 
   // Specifies whether market state included into real-time market data.
-  // Always False if user didn't request market state.
+  //
+  // See: MarketDataSubscription.include_market_state.
+  //
+  // Note: Always False if user didn't request market state.
   optional bool market_state_included = 14;
 
   // Specifies whether Off Market trade quotes included into real-time market data.
-  // Always False if user didn't request Off Market trades.
+  //
+  // See: MarketDataSubscription.include_off_market_trades.
+  //
+  // Note: Always False if user didn't request Off Market trades.
   optional bool off_market_trades_included = 16;
 
   // Specifies whether currency prices are included into real-time market data.
-  // Always False if user did not request currency prices or contract does not use currency conversion.
+  //
+  // See: MarketDataSubscription.include_currency_rate.
+  //
+  // Note: Always False if user did not request currency prices or contract does not use currency conversion.
   optional bool currency_rate_included = 17;
 
   // Request ID of a corresponding request.
+  //
+  // See: MarketDataSubscription.request_id.
   optional uint32 request_id = 15;
 
   // OTC contributor ID for contributor specific data subscriptions.
+  //
+  // See: metadata_2.ContributorMetadata.contributor_id.
   optional string contributor_id = 8;
 
   // Effective DOM data subscription type.
-  // This field is associated with MarketDataSubscription.DomType enum type.
+  //
+  // Source: MarketDataSubscription.DomType.
   optional uint32 actual_dom_subscription_type = 19;
 
   // Specifies whether the scaled premium price is included in quotes.
@@ -259,19 +361,24 @@ message MarketDataSubscriptionStatus
 }
 
 // Real time data delivery.
-// Snapshot is sent as the first message after subscription and may appear periodically when subscribed.
+//
+// Note: Snapshot is sent as the first message after subscription and may appear periodically when subscribed.
 message RealTimeMarketData
 {
   // Contract ID assigned by server.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   required uint32 contract_id = 1;
 
-  // Contract quotes. DOM is updated by new volumes per price. Zero volume is used to clean this price record from DOM.
-  // Snapshot quotes have no indicators and no trade attributes.
+  // Contract quotes.
+  //
+  // Note: DOM is updated by new volumes per price. Zero volume is used to clean this price record from DOM.
+  // Snapshot quotes have no indicators, except INDICATOR_PAST for quotes that belong to the previous trading day.
   // If is_snapshot=False, contains new quotes for the contract.
   // If is_snapshot=True, contains one last quote of each type (best ask, best bid, trade and settlement).
-  // If MarketDataSubscription.include_past_quote=False, includes last quotes for most recent trading day
+  // If MarketDataSubscription.include_past_quotes=False, includes last quotes for most recent trading day
   // or new day in pre-open.
-  // If MarketDataSubscription.include_past_quote=True, includes last quotes for last N trading days
+  // If MarketDataSubscription.include_past_quotes=True, includes last quotes for last N trading days
   // or new day in pre-open. N by default equals to 7 and can't be changed by client. Contact customer support
   // if you want to increase this value.
   // If you need to get last settlement, prefer to use message MarketValues because it contains trade_date.
@@ -281,45 +388,58 @@ message RealTimeMarketData
   optional sint64 quotes_trade_date = 18;
 
   // Contract correction quotes.
-  // If correction affects fields of MarketValues, and MarketValues for affected trading day was sent in the snapshot
-  // (see MarketDataSubscription.include_past_market_values), then a separate update for MarketValues will be sent.
+  //
+  // Note: If correction affects fields of MarketValues, and MarketValues for affected trading day was sent in
+  // the snapshot (see MarketDataSubscription.include_past_market_values), then a separate update for MarketValues
+  // will be sent.
   repeated Quote corrections = 7;
 
-  // True if this is a snapshot (all previously known quotes, market values, detailed DOM, market state for
+  // Note: True if this is a snapshot (all previously known quotes, market values, detailed DOM, market state for
   // this contract should be cleaned).
   optional bool is_snapshot = 3;
 
   // Collapsing level that was applied by server.
-  // NONE if the field is omitted.
-  // This field is associated with RealTimeCollapsingLevel enum type.
+  //
+  // Note: NONE if the field is omitted.
+  //
+  // Source: user_session_2.RealTimeCollapsingLevel.
   optional uint32 collapsing_level = 4;
 
-  // Market values of a contract (e.g. Open/High/Low/Last) for several past trading days.
-  // Present in snapshots and in updates if some values are changed (only changed values are included in updates).
+  // Market values of a contract (e.g., Open/High/Low/Last) for several past trading days.
+  //
+  // Note: Present in snapshots and in updates if some values are changed (only changed values are included in updates).
   repeated MarketValues market_values = 5;
 
-  // Detailed Combined DOM for LEVEL_TRADES_BBA_DETAILED_DOM subscription level.
+  // Detailed Combined DOM for MarketDataSubscription.Level.LEVEL_TRADES_BBA_DETAILED_DOM subscription level.
   optional DetailedDOM detailed_dom = 16;
 
   // List of RFQs.
-  // Never presents in snapshots, can be provided in updates only.
+  //
+  // Note: Never presents in snapshots, can be provided in updates only.
   repeated RFQ requests_for_quotation = 6;
 
-  // Specifies the current market state. Not all contracts provide such data.
+  // Specifies the current market state.
+  //
+  // Note: Not all contracts provide such data.
+  //
   // Received on subscription and in updates if the state is changed.
   optional MarketState market_state = 17;
 
   // Scale to convert scaled_* prices of RealTimeMarketData and its submessages to correct prices,
-  // most of the time same as ContractMetadata.correct_price_scale
+  // most of the time same as metadata_2.ContractMetadata.correct_price_scale
   // with possible exception of short periods between metadata change notifications and
-  // real-time data snapshots. Set in snapshots only, if missing, use the previous one.
+  // real-time data snapshots.
+  //
+  // See: RealTimeMarketData, metadata_2.ContractMetadata.
+  //
+  // Note: Set in snapshots only, if missing, use the previous one.
   optional double correct_price_scale = 19;
 
   // Reserved for internal use.
   extensions 100 to 149;
 }
 
-// Specific quote information
+// Specific quote information.
 message Quote
 {
   // Type of the quote.
@@ -329,12 +449,14 @@ message Quote
     TYPE_TRADE = 0;
 
     // Combined DOM Best bid quote.
-    // Note that best bid/ask quotes are not guaranteed to be consistent with bid/ask quotes in the short
+    //
+    // Note: Best bid/ask quotes are not guaranteed to be consistent with bid/ask quotes in the short
     // term. Thus, best bid/ask quotes must not be used to update DOM.
     TYPE_BESTBID = 1;
 
     // Combined DOM Best ask quote.
-    // See the note for TYPE_BESTBID.
+    //
+    // See: TYPE_BESTBID.
     TYPE_BESTASK = 2;
 
     // Combined DOM Bid quote (DOM level).
@@ -355,14 +477,16 @@ message Quote
     reserved 6 to 9;
   }
 
-  // This field is associated with Type enum type.
+  // Source: Quote.Type.
   required uint32 type = 1;
 
   // Time of the quote (UTC).
-  // If time of first quote is not specified quote_utc_times are unknown.
+  //
+  // Note: If time of first quote is not specified quote_utc_times are unknown.
   // Settlement quotes may not have quote_utc_time(even if past_quotes_included=True).
   // If time of snapshot quotes is required, subscribe with include_past_quotes(subscription may be slower).
-  // If MarketDataSubscriptionStatus returned with flag past_quotes_included, quotes shall contain valid quote_utc_time.
+  // If MarketDataSubscriptionStatus returned with flag past_quotes_included, quotes shall contain valid
+  // quote_utc_time.
   // quote_utc_time is set if the time of this quote is different from the previous one in the list of quotes.
   // Several RealTimeMarketData messages can be sent with the same quote_utc_time.
   optional sint64 quote_utc_time = 2;
@@ -371,9 +495,9 @@ message Quote
   required sint64 scaled_price = 3;
 
   // Source contract quote price. See MarketDataSubscription.include_source_prices.
-  // correct_price_scale from source contract metadata should be used
-  // to convert scaled_source_price to correct source price.
   //
+  // Note: correct_price_scale from source contract metadata should be used
+  // to convert scaled_source_price to correct source price.
   // For Flat and Basis contracts there is no source contract.
   // In this case, use correct_price_scale from this contract metadata
   // to convert scaled_source_price to correct source price.
@@ -382,64 +506,75 @@ message Quote
   optional sint64 scaled_source_price = 8;
 
   // Yield
-  // Included if subscribed and the contract support yields.
+  //
+  // See: MarketDataSubscription.include_yields.
+  //
+  // Note: Included if subscribed and the contract support yields.
   optional double price_yield = 6;
 
-  // Note: use 'volume' instead.
+  // Note: Use 'volume' instead.
   optional uint64 scaled_volume = 4 [deprecated = true];
 
   // Quote volume.
-  // Not set if volume is unknown or if volumes were not requested (see LEVEL_TRADES_BBA for example).
+  //
+  // Note: Not set if volume is unknown or if volumes were not requested
+  // (see MarketDataSubscription.Level.LEVEL_TRADES_BBA for example).
   // Zero volume indicates that the quote has been cleared. It is included even if volumes were not requested.
   optional cqg.Decimal volume = 11;
 
-  // Optional indicator(s) (e.g. this quote also updates some of Open/High/Low/Last session prices).
+  // Optional indicator(s)
+  // (e.g., this quote also updates some of Open/High/Low/Last prices for the current trading day).
   enum Indicator
   {
-    // Price of this quote is a new open price of the contract session.
+    // Price of this quote is a new open price of the contract for the current trading day.
     INDICATOR_OPEN = 1;
 
-    // Price of this quote is a new high price of the contract session.
+    // Price of this quote is a new high price of the contract for the current trading day.
     INDICATOR_HIGH = 2;
 
-    // Price of this quote is a new low price of the contract session.
+    // Price of this quote is a new low price of the contract for the current trading day.
     INDICATOR_LOW = 3;
 
-    // Price of this quote is a new last price of the contract session
+    // Price of this quote is a new last price of the contract for the current trading day
     // (corresponds to MarketValues.scaled_last_price_no_settlement).
     // Contains any last received price, excluding settlement price.
     INDICATOR_LAST = 4;
 
-    // Price of this quote is a new close price of the contract session.
+    // Price of this quote is a new close price of the contract for the current trading day.
     // Contains any last received price, including settlement price.
     INDICATOR_CLOSE = 11;
 
-    // This quote doesn't belong to current trading day.
+    // This quote doesn't belong to the current trading day.
     INDICATOR_PAST = 5;
 
     // Quote is generated from another one.
-    // E.g. for contracts with PricingFallBack OTC contributor parameter set to 1 if there is no best ask,
+    //
+    // Note: E.g. for contracts with PricingFallBack OTC contributor parameter set to 1 if there is no best ask,
     // but there is a trade, trade price is sent as a best ask with this indicator along with the trade.
     INDICATOR_FALL_BACK_TO_TRADE_OR_SETTLEMENT = 6;
 
-    // Quote is non-settlement insertion correction.
-    // Used only when Quote is a part of RealTimeMarketData.correction.
+    // Quote is insertion correction.
+    // Settlement insertion is a part of RealTimeMarketData.quotes,
+    // insertion of other quote types - part of RealTimeMarketData.corrections.
     INDICATOR_INSERTION = 7;
 
     // Quote is deletion correction.
-    // Used only when Quote is a part of RealTimeMarketData.correction.
+    // Used only when Quote is a part of RealTimeMarketData.corrections.
     INDICATOR_DELETION = 8;
 
-    // This is an Off Market quote, it does not affect Open/High/Low/Last
-    // session prices and is not used in bar updating.
+    // This is either an Off Market quote or trade that does not affect Open/High/Low/Last;
+    // it is not included in MarketValues or used in bar updating.
+    // Can affect volume in some cases, but in this case WebAPI provides a separate MarketValues update.
+    // So, clients do not need to apply it themselves.
     INDICATOR_OFF_MARKET = 9;
 
     // Quote is caused by change in currency conversion price.
-    // Applicable only for best bid and best ask quotes.
+    //
+    // Note: Applicable only for best bid and best ask quotes.
     INDICATOR_CURRENCY_RATE_CHANGED = 10;
   }
 
-  // This field is associated with Indicator enum type.
+  // Source: Quote.Indicator.
   repeated uint32 indicators = 5;
 
   // Optional sales condition of the quote.
@@ -455,38 +590,47 @@ message Quote
     SALES_CONDITION_SPREAD_LEG = 3;
 
     // The market participant was the originator of the transaction.
-    // He completes trade on buy with price matched by latest Best Ask price.
+    //
+    // Note: He completes trade on buy with price matched by latest Best Ask price.
     SALES_CONDITION_BUY_SIDE_AGGRESSOR = 4;
 
     // The market participant was the originator of the transaction.
-    // He completes trade on sell with price matched by latest Best Bid price.
+    //
+    // Note: He completes trade on sell with price matched by latest Best Bid price.
     SALES_CONDITION_SELL_SIDE_AGGRESSOR = 5;
   }
 
-  // This field is associated with SalesCondition enum type.
+  // Source: Quote.SalesCondition.
   optional uint32 sales_condition = 7;
 
   // Trade attributes.
   optional TradeAttributes trade_attributes = 9;
 
   // Currency price used to calculate scaled prices in this message.
-  // correct_price_scale from currency rate contract should be used to get correct price.
+  //
+  // Note: correct_price_scale from currency rate contract should be used to get correct price.
   optional sint64 scaled_currency_rate_price = 10;
 
-  // Premium that was added to the quote price. It is rounded to the tick size.
+  // Premium that was added to the quote price.
+  //
+  // Note: It is rounded to the tick size.
   // correct_price_scale should be used to get premium in correct price format.
   // Premium is calculated as a percent of quote price for bid and ask quotes.
-  // Note that scaled_price already includes premium!
+  // scaled_price already includes premium!
   optional sint64 scaled_premium = 12;
 }
 
 // Quote trade attributes.
 message TradeAttributes
 {
-  // Buyer contributor id from ContributorMetadata.
+  // Buyer contributor ID.
+  //
+  // Source: metadata_2.ContributorMetadata.contributor_id.
   optional sint32 buyer = 1;
 
-  // Seller contributor id from ContributorMetadata.
+  // Seller contributor ID.
+  //
+  // Source: metadata_2.ContributorMetadata.contributor_id.
   optional sint32 seller = 2;
 
   // Quote trade type.
@@ -500,8 +644,9 @@ message TradeAttributes
 }
 
 // Market data values of a contract.
-// The market values are sent after subscription and when there are changes not reflected in quotes.
-// Note that market values do not duplicate the updates sent as quotes. E.g. customers are expected
+//
+// Note: The market values are sent after subscription and when there are changes not reflected in quotes.
+// Market values do not duplicate the updates sent as quotes. E.g. customers are expected
 // to maintain total_volume, tick_volume and OHLC based on quotes and quote indicators.
 // If both quotes and market_values are sent in a single RealTimeMarketData update (is_snapshot=False),
 // then the order of applying quotes and market_values to a user snapshot doesn't matter.
@@ -516,61 +661,70 @@ message MarketValues
   // Lowest price among all tick types from ContractMetadata.bar_building_tick_types.
   optional sint64 scaled_low_price = 3;
 
-  // Left for backward compatibility. Sometimes we provide in this field 'scaled_close_price',
+  // Note: Left for backward compatibility. Sometimes we provide in this field 'scaled_close_price',
   // sometimes - 'scaled_last_price_no_settlement'.
-  // Note: use 'scaled_last_price_no_settlement'/'scaled_close_price' instead.
+  // Use 'scaled_last_price_no_settlement'/'scaled_close_price' instead.
   optional sint64 scaled_last_price = 4 [deprecated = true];
 
   // Close price.
-  // Details can be found in enum CloseSource and field ContractMetadata.close_sources from metadata_2.proto file.
+  //
+  // Note: Details can be found in enum CloseSource and field ContractMetadata.close_sources from metadata_2.proto file.
   // Contains any last received price, including settlement price.
   optional sint64 scaled_close_price = 25;
 
   // Latest price among all tick types from metadata_2.ContractMetadata.bar_building_tick_types,
-  // except for BAR_BUILDING_TICK_TYPE_SETTLEMENT. Settlements don't affect last_price.
+  // except for metadata_2.ContractMetadata.bar_building_tick_types.BAR_BUILDING_TICK_TYPE_SETTLEMENT.
+  //
+  // Note: Settlements don't affect last_price.
   // Contains any last received price, excluding settlement price.
   // May not be available for delayed data.
   optional sint64 scaled_last_price_no_settlement = 26;
 
   // Exchange close price.
-  // May not be available for delayed data.
+  //
+  // Note: May not be available for delayed data.
   optional sint64 scaled_exchange_close_price = 27;
 
   // Yesterday settlement price.
-  // NOTE: Available for current trading day only.
+  //
+  // Note: Available for current trading day only.
   optional sint64 scaled_yesterday_settlement = 5;
 
-  // Note: use 'total_volume' instead.
+  // Note: Use 'total_volume' instead.
   optional uint64 scaled_total_volume = 6 [deprecated = true];
 
   // Contract total volume.
   optional cqg.Decimal total_volume = 21;
 
   // Yesterday last price.
-  // Available for current trading day only.
-  // Note: Left for backward compatibility.
+  //
+  // Note: Available for current trading day only.
+  // Left for backward compatibility.
   // Sometimes this field contains scaled yesterday close price, sometimes - scaled yesterday last.
-  // Use MarketValues with day_index=-1 and 'scaled_last_price_no_settlement'/'scaled_close_price' instead.
+  // Use MarketValues with day_index=-1 and
+  // 'scaled_last_price_no_settlement'/'scaled_close_price' instead.
   optional sint64 scaled_yesterday_last = 7 [deprecated = true];
 
   // Indicative open price.
-  // May not be available for delayed data.
+  //
+  // Note: May not be available for delayed data.
   optional sint64 scaled_indicative_open = 8;
 
-  // Note: use 'indicative_open_volume' instead.
+  // Note: Use 'indicative_open_volume' instead.
   // May not be available for delayed data.
   optional uint64 scaled_indicative_open_volume = 15 [deprecated = true];
 
   // Indicative open volume.
-  // May not be available for delayed data.
+  // Note: May not be available for delayed data.
   optional cqg.Decimal indicative_open_volume = 22;
 
   // Day index the market values are related to.
-  // 0 - most recent trading day, -1 - trading day before most recent trading day, etc.
+  //
+  // Note: 0 - most recent trading day, -1 - trading day before most recent trading day, etc.
   // When new trading day starts, WebAPI sends real-time market data snapshot.
   required sint32 day_index = 9;
 
-  // Note: use 'open_interest' instead.
+  // Note: Use 'open_interest' instead.
   optional sint64 scaled_open_interest = 10 [deprecated = true];
 
   // Open interest.
@@ -583,7 +737,8 @@ message MarketValues
   optional sint64 scaled_settlement = 12;
 
   // Marker price. Also known as PTMMM, Pre-Trade Mid-Market Mark.
-  // For cryptocurrency contracts it contains mark price.
+  //
+  // Note: For cryptocurrency contracts it contains mark price.
   // May not be available for delayed data.
   optional sint64 scaled_marker_price = 18;
 
@@ -591,29 +746,35 @@ message MarketValues
   optional sint64 scaled_last_trade_price = 19;
 
   // Last trade volume.
+  // Can be missing even if scaled_last_trade_price is provided.
   optional cqg.Decimal last_trade_volume = 24;
 
   // Time of the last trade (UTC).
-  // Has accuracy of a minute or higher.
+  //
+  // Note: Has accuracy of a minute or higher.
   optional google.protobuf.Timestamp last_trade_utc_timestamp = 28;
 
   // Identifiers of fields being cleared.
-  // It also specifies to clear corresponding yield values in market_yields.
+  //
+  // Note: It also specifies to clear corresponding yield values in market_yields.
   repeated uint32 cleared_fields = 13;
 
   // Trading date the market values belong to.
   required sint64 trade_date = 14;
 
   // Session index the market values are related to.
-  // 0 - first session of the day, 1 - second session of the day, etc.
+  //
+  // Note: 0 - first session of the day, 1 - second session of the day, etc.
   optional uint32 session_index = 17;
 
   // Market yields.
-  // Included if subscribed and the contract support yields.
+  //
+  // Note: Included if subscribed and the contract support yields.
   optional MarketYields market_yields = 16;
 
   // Currency price used to calculate scaled prices in this message.
-  // correct_price_scale from currency rate contract should be used to get correct price.
+  //
+  // Note: correct_price_scale from currency rate contract should be used to get correct price.
   optional sint64 scaled_currency_rate_price = 20;
 }
 
@@ -642,11 +803,13 @@ message MarketYields
   optional double yield_of_exchange_close_price = 11;
 
   // Yesterday settlement yield.
-  // NOTE: Available for current trading day only.
+  //
+  // Note: Available for current trading day only.
   optional double yield_of_yesterday_settlement = 5;
 
   // Yesterday last yield.
-  // NOTE: Available for current trading day only.
+  //
+  // Note: Available for current trading day only.
   optional double yield_of_yesterday_last = 6 [deprecated = true];
 
   // Indicative open yield.
@@ -657,37 +820,65 @@ message MarketYields
 }
 
 // Request at-the-money strike for the option maturity.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 5 per session by default.
+// 2. The number of simultaneous update subscriptions is 100 per session by default.
+//
+// Responses: AtTheMoneyStrikeReport.
 message AtTheMoneyStrikeRequest
 {
-  // Identifier of the option maturity representing option strike list of the same underlying and maturity period
-  // (see OptionMaturityMetadata.id).
+  // Identifier of the option maturity representing option strike list of the same underlying and maturity period.
+  //
+  // Source: metadata_2.OptionMaturityMetadata.id.
   required string option_maturity_id = 1;
 }
 
 // Report with at-the-money strikes.
+//
+// Requests: AtTheMoneyStrikeRequest.
 message AtTheMoneyStrikeReport
 {
   // Option at-the-money strike.
-  // It is omitted if at-the-money strike cannot be calculated at the moment (e.g. due to lack of real time data).
+  //
+  // Note: It is omitted if at-the-money strike cannot be calculated at the moment
+  // (e.g., due to lack of real time data).
   optional sint32 strike = 1;
 }
 
 // Describes separate orders at price levels.
-// Detailed DOM updates (snapshot or not) can come in several DetailedDOM messages. The first will have
-// RealTimeMarketData.is_snapshot set, the rest will come as updates. The last will have
-// DetailedDOM.is_detailed_dom_complete set.
-// Update for a price level cannot be split into several messages.
+//
+// Detailed DOM updates (snapshot or not) can come in several DetailedDOM messages.
+// The first will have RealTimeMarketData.is_snapshot set, the rest will come as updates.
+// The last will have DetailedDOM.is_detailed_dom_complete set.
 // Updates must be applied in the order they listed in.
+//
+// Update for a price level cannot be split into several messages. Updates for different price
+// levels can come in separate messages. Order of updated price levels is not specified.
+// This also implies that OPERATION_MOVE_FROM_PRICE and OPERATION_MOVE_TO_PRICE for an order
+// can come in separate messages in arbitrary order.
+//
+// CQG supports a limited number of prices for which it provides orders. This causes the following
+// irregularities in Detailed DOM updates:
+// 1. If an order moves out of supported price range or into it, only OPERATION_MOVE_FROM_PRICE or
+//    OPERATION_MOVE_TO_PRICE (correspondingly) is reported.
+// 2. Price level which goes out of supported range is cleaned with a price level snapshot
+//    (DetailedDOMAtPrice message with is_snapshot set to true and empty orders).
+//    Price level which goes into supported range is reported as a price level snapshot.
+//
+// Market Data may have losses.  User is responsible for applying Detailed DOM updates in an error
+// tolerant way.
 message DetailedDOM
 {
-  // True if this message is the last in the series of DetailedDOM updates (snapshot or not) for a contract.
+  // Note: True if this message is the last in the series of DetailedDOM updates (snapshot or not) for a contract.
   optional bool is_detailed_dom_complete = 1;
 
-  // True if the DOM is stale, i.e. has become obsolete and is not being updated at the moment.
+  // Note: True if the DOM is stale, i.e. has become obsolete and is not being updated at the moment.
   // A new DetailedDOM message with is_stale = false will be sent when data is fixed.
   optional bool is_stale = 2;
 
-  // If true, the data for this message should be entirely replaced with 'price_levels' contents.
+  // Note: If true, the data for this message should be entirely replaced with 'price_levels' contents.
   optional bool is_snapshot = 3;
 
   // Price level updates.
@@ -698,14 +889,16 @@ message DetailedDOM
 message DetailedDOMAtPrice
 {
   // Price level described by this message.
-  // Price is absent for No-price Orders.
+  //
+  // Note: Price is absent for No-price Orders.
   optional sint64 scaled_price = 1;
 
-  // Side of this price level. SIDE_BUY or SIDE_SELL.
-  // This field is associated with Order.Side enum type.
+  // Side of this price level (order_side_2.OrderSide.ORDER_SIDE_BUY or order_side_2.OrderSide.ORDER_SIDE_SELL).
+  //
+  // Source: order_side_2.OrderSide.
   required uint32 side = 2;
 
-  // If true, the data for this price level should be entirely replaced with 'orders' contents.
+  // Note: If true, the data for this price level should be entirely replaced with 'orders' contents.
   optional bool is_snapshot = 3;
 
   // All orders at the price level, if is_snapshot is true, or changes to the price level, otherwise.
@@ -730,36 +923,45 @@ message DetailedDOMOrder
     OPERATION_MOVE_FROM_PRICE = 3;
 
     // An existing order is inserted into its new price level.
-    // Note, some fields can also change.
-    // Note, relative order of OPERATION_MOVE_FROM_PRICE and OPERATION_MOVE_TO_PRICE is not defined.
+    //
+    // Note: Some fields can also change.
+    // Relative order of OPERATION_MOVE_FROM_PRICE and OPERATION_MOVE_TO_PRICE is not defined.
     OPERATION_MOVE_TO_PRICE = 4;
   }
 
-  // Same as OrderStatus.detailed_dom_order_id.
-  // The field is also non-empty for other users' orders. So, to determine user's place in orders
+  // See: order_2.OrderStatus.detailed_dom_order_id.
+  //
+  // Note: The field is also non-empty for other users' orders. So, to determine user's place in orders
   // queue user must check if this is his order using the contract_id and detailed_dom_order_id pair.
   required string detailed_dom_order_id = 1;
 
-  // Associated with Operation enum.
+  // Source: DetailedDOMOrder.Operation.
+  // Note: Default value is DetailedDOMOrder.Operation.OPERATION_INSERT.
   optional uint32 operation = 2;
 
   // Order Index at the price level.
-  // It is the index after all updates up to this one have been applied.
+  //
+  // Note: It is the index after all updates up to this one have been applied.
   // The index is specified only if it cannot be deduced:
-  //  - for INSERT operation it is omitted if equals order_index in previous DetailedDOMOrder plus 1;
-  //  - for MODIFY operation it is specified if order place relative to other orders in a price level changed.
+  //
+  //  - for DetailedDOMOrder.Operation.OPERATION_INSERT operation it is omitted if equals order_index in previous
+  //    DetailedDOMOrder plus 1;
+  //  - for DetailedDOMOrder.Operation.OPERATION_MODIFY operation it is specified if order place relative to other
+  //    orders in a price level changed.
   optional uint32 order_index = 3;
 
-  // Note: use 'volume' instead.
+  // Note: Use 'volume' instead.
   optional uint64 scaled_volume = 5 [deprecated = true];
 
   // Order volume, if changed or new order.
   optional cqg.Decimal volume = 7;
 
-  // If True, then order is Implied.
+  // Note: If True, then order is Implied.
   optional bool implied = 8;
 
-  // Contributor id from ContributorMetadata.
+  // Contributor ID.
+  //
+  // See: metadata_2.ContributorMetadata.contributor_id.
   optional sint32 contributor_id = 9;
 
   reserved 6;
@@ -791,7 +993,8 @@ message RFQ
   optional google.protobuf.Timestamp utc_timestamp = 2;
 
   // Specifies side of active RFQ.
-  // This field is associated with Side enum type.
+  //
+  // Source: RFQ.Side.
   optional uint32 side = 3;
 
   // RFQ volume.
@@ -802,52 +1005,81 @@ message RFQ
 }
 
 // RFQ request. Used to create RFQ on market.
+//
+// Limits: The request rate is 10 requests per second per account per session by default.
+//
+// Responses: RFQReport.
 message RFQRequest
 {
   // Client ID of the request.
-  // It is a required field.
+  //
+  // Required: yes.
   optional uint32 client_request_id = 1;
 
-  // Id of an account that is used to request quote.
-  // It is a required field.
+  // ID of an account that is used to request quote.
+  //
+  // Required: yes.
   optional sint32 account_id = 2;
 
-  // Contract id.
-  // It is a required field.
+  // Contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
+  //
+  // Required: yes.
   optional uint32 contract_id = 3;
 
   // Is the request entered manually.
-  // False or omitted means that request is created by automated system.
+  //
+  // Note: False or omitted means that request is created by automated system.
   optional bool is_manual = 4;
 
-  // Specifies side of requested quote. Default value is RFQ.SIDE_ANY.
-  // This field is associated with RFQ.Side enum type.
+  // Specifies side of requested quote.
+  //
+  // Note: Default value is RFQ.Side.SIDE_ANY.
+  //
+  // Source: RFQ.Side.
   optional uint32 side = 5;
 
-  // Specifies size of requested quote. Unspecified value means "doesn't matter".
+  // Specifies size of requested quote.
+  //
+  // Note: Unspecified value means "doesn't matter".
   optional cqg.Decimal size = 6;
 
   // Time when RFQ should be created (UTC).
   optional google.protobuf.Timestamp execution_utc_timestamp = 7;
 
   // Regulatory Algorithm ID for client algorithm associated with this request, if any.
-  // This field is applicable only for exchanges that use it, e.g. Eurex.
+  //
+  // Note: This field is applicable only for exchanges that use it, e.g., Eurex.
   optional uint32 client_regulatory_algorithm_id = 8;
 
   // Quote request expiration date/time (UTC).
-  // Note: there is no way to cancel RFQ. The only way to manage its lifetime is to set expiration_utc_timestamp.
+  //
+  // Note: There is no way to cancel RFQ. The only way to manage its lifetime is to set expiration_utc_timestamp.
   optional google.protobuf.Timestamp expiration_utc_timestamp = 9;
+
+  // Message originator location (i.e. geographic location).
+  // A request exceeding of the size limit (12 symbols) will be rejected.
+  optional string sender_location_id = 10;
+
+  // Message originator identifier (desk, trader etc).
+  // A request exceeding of the size limit (64 symbols) will be rejected.
+  optional string sender_operator_id = 11;
 }
 
 // Result of RFQ request.
+//
+// Requests: RFQRequest.
 message RFQReport
 {
   enum StatusCode
   {
     /// Success codes (0 - 99)
+
     STATUS_CODE_SUCCESS = 0;
 
     /// Failure codes (100+)
+
     // General failure.
     STATUS_CODE_FAILURE = 101;
 
@@ -859,37 +1091,46 @@ message RFQReport
   }
 
   // Client ID of the request.
-  // It is a required field.
+  //
+  // Required: yes.
   optional uint32 client_request_id = 1;
 
   // Exchange ID of the request.
-  // It's set if status_code = STATUS_CODE_SUCCESS.
+  //
+  // Note: It's set if status_code = RFQReport.StatusCode.STATUS_CODE_SUCCESS.
   optional string exchange_request_id = 2;
 
   // Status code.
-  // This field is associated with StatusCode enum type.
+  //
+  // Source: RFQReport.StatusCode.
   optional uint32 status_code = 3;
 
   // Optional failure details.
   optional shared_1.Text details = 4;
 
   // Regulatory Algorithm ID actually sent to the exchange for this request, if any.
-  // Will differ from client_regulatory_algorithm_id if any CQG algorithm was applied to the order.
+  //
+  // Note: Will differ from client_regulatory_algorithm_id if any CQG algorithm was applied to the order.
   optional uint32 effective_regulatory_algorithm_id = 5;
+
+  // Applied effective value of message originator identifier.
+  optional string operator_id = 6;
 }
 
 // Specifies market state for placing orders.
-// If empty then state is temporary unknown.
+//
+// Note: If empty then state is temporarily unknown.
 message MarketState
 {
   // Current trading session state and allowed order actions.
-  // If omitted then there are exchange specific market state changes that do not affect the trading state.
+  //
+  // Note: If omitted then there are exchange specific market state changes that do not affect the trading state.
   optional TradingState trading_state = 1;
 
   // Array of exchange specific market state elements.
   repeated ExchangeSpecificMarketState exchange_specifics = 2;
 
-  // True if this is a snapshot (previously known market state for this contract should be cleaned).
+  // Note: True if this is a snapshot (previously known market state for this contract should be cleaned).
   optional bool is_snapshot = 3;
 }
 
@@ -897,13 +1138,16 @@ message MarketState
 message TradingState
 {
   // Indicates CQG's normalized exchange trading session state.
-  // This is result of a best-effort mapping from each exchange's provided state information to a small set
+  //
+  // Note: This is result of a best-effort mapping from each exchange's provided state information to a small set
   // of generic states.
   enum ExchangeState
   {
     // The state outside of continuous trading, can include uncrossing/auction periods where only certain order
-    // actions are allowed. Note that CQG uses this state for pre-open, opening auction, and closing auction.
-    // Clients should use ExchangeSpecificMarketState to get detailed information about exchange state
+    // actions are allowed.
+    //
+    // Note: CQG uses this state for pre-open, opening auction, and closing auction.
+    // Clients should use ExchangeSpecificMarketState to get detailed information about the exchange state
     // outside of continuous trading.
     EXCHANGE_STATE_PRE_OPEN = 1;
 
@@ -921,23 +1165,28 @@ message TradingState
   }
 
   // Indicates the current exchange state.
-  // This field is associated with ExchangeState enum type.
-  // If omitted then exchange's provided state information is out of generic ExchangeState enum list.
+  //
+  // Note: If omitted then exchange's provided state information is out of generic ExchangeState enum list.
   // Clients should use ExchangeSpecificMarketState to get detailed exchange state information.
+  //
+  // Source: TradingState.ExchangeState.
   optional uint32 exchange_state = 1;
 
   // Indicates that order placing is allowed.
-  // Note that exchanges may have more detailed rules limiting the type of order, duration, etc. that is allowed.
+  //
+  // Note: Exchanges may have more detailed rules limiting the type of order, duration, etc. that is allowed.
   // Clients should use ExchangeSpecificMarketState if they need to implement/display those detailed rules.
   optional bool allow_place_order = 2;
 
   // Indicates that order canceling is allowed.
-  // Note that exchanges may have more detailed rules limiting which orders may be canceled.
+  //
+  // Note: Exchanges may have more detailed rules limiting which orders may be canceled.
   // Clients should use ExchangeSpecificMarketState if they need to implement/display those detailed rules.
   optional bool allow_cancel_order = 3;
 
   // Indicates that order modification is allowed.
-  // Note that exchanges may have more detailed rules limiting which modifies are allowed.
+  //
+  // Note: Exchanges may have more detailed rules limiting which modifies are allowed.
   // Clients should use ExchangeSpecificMarketState if they need to implement/display those detailed rules.
   optional bool allow_modify_order = 4;
 
@@ -946,31 +1195,50 @@ message TradingState
 }
 
 // Exchange specific market state element represented by tag/value pair.
-// Array of the elements describes entire market state.
+//
+// Note: Array of the elements describes the entire market state.
+// Contains detailed information about the exchange state.
 message ExchangeSpecificMarketState
 {
-  // The market state element tag. Not all exchanges provide it.
+  // The market state element tag.
+  //
+  // Note: Contains exchange specific numeric or string code.
+  // Not all exchanges provide it.
   optional string tag = 1;
 
   // The market state element value.
   optional string value = 2;
 }
 
-// Parameters of OptionCalculationRequest
+// Parameters of OptionCalculationRequest.
 message OptionCalculationParameters
 {
-  // Identifier of the option maturity representing option strike list of the same underlying and maturity period
-  // (see OptionMaturityMetadata.id).
+  // Identifier of the option maturity representing option strike list of the same underlying and maturity period.
+  //
+  // Source: metadata_2.OptionMaturityMetadata.id.
   optional string option_maturity_id = 1;
 
-  // Server side contract identifiers. Leave it empty to request all strikes for the given maturity.
+  // Server side contract identifiers.
+  //
+  // Note: Leave it empty to request all strikes for the given maturity.
   repeated uint32 strike_contract_ids = 2;
 
   // Optional OTC contributor ID for contributor specific data subscriptions.
+  //
+  // See: metadata_2.ContributorMetadata.contributor_id.
   optional string contributor_id = 3;
 }
 
-// Request for Greeks and other option calculations
+// Request for Greeks and other option calculations.
+//
+// Limits:
+//
+// 1. Separate limits are used for full subscriptions (all strikes for the given maturity are requested)
+// and for partial subscriptions (fixed set of strikes is requested).
+// 2. The number of simultaneous full subscriptions is 10 per session by default.
+// 3. The number of simultaneously subscribed strikes for all partial subscriptions is 5000 per session by default.
+//
+// Responses: OptionCalculationReport.
 message OptionCalculationRequest
 {
   // Type of request action.
@@ -983,21 +1251,26 @@ message OptionCalculationRequest
     REQUEST_TYPE_DROP = 3;
   }
 
-  // ID of the request. Cannot be empty.
+  // ID of the request.
+  //
+  // Required: yes.
   optional uint32 request_id = 1;
 
   // Request parameters.
   optional OptionCalculationParameters option_calculation_parameters = 2;
 
-  // This field is associated with RequestType enum type.
-  // REQUEST_TYPE_SUBSCRIBE operation is processed by default.
+  // Note: OptionCalculationRequest.RequestType.REQUEST_TYPE_SUBSCRIBE operation is processed by default.
+  //
+  // Source: OptionCalculationRequest.RequestType.
   optional uint32 request_type = 3;
 }
 
-// Calculated values
+// Calculated values.
 message OptionCalculationValues
 {
-  // Server side contract id.
+  // Server side contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 strike_contract_id = 1;
 
   // The most recent price of the underlying instrument at the time of the option contract price used in calculations.
@@ -1010,39 +1283,49 @@ message OptionCalculationValues
   optional double theov = 4;
 
   // Calculated Delta Greek value in percents.
-  // Represents the ratio of the change in the correct theoretical price
+  //
+  // Note: Represents the ratio of the change in the correct theoretical price
   // over the change in the correct underlying price.
   optional double delta = 5;
 
   // Calculated Gamma Greek value in percents.
-  // Represents Delta Greek change which occurs if correct underlying price increases by 1.
+  //
+  // Note: Represents Delta Greek change which occurs if correct underlying price increases by 1.
   // Correct underlying price can be calculated by multiplying OptionCalculationReport.scaled_underlying_price
   // by correct_price_scale of the underlying contract.
   optional double gamma = 6;
 
   // Calculated Vega Greek value.
-  // Represents correct theoretical price change which occurs if Implied Volatility increases by 1%.
+  //
+  // Note: Represents correct theoretical price change which occurs if Implied Volatility increases by 1%.
   optional double vega = 7;
 
   // Calculated Theta Greek value.
-  // Represents correct theoretical price change which occurs if number of days to expiration decreases by one day.
+  //
+  // Note: Represents correct theoretical price change which occurs if number of days to expiration
+  // decreases by one day.
   optional double theta = 8;
 
   // Calculated Rho Greek value.
-  // Represents correct theoretical price change which occurs if Interest Rate increases by 1%.
+  //
+  // Note: Represents correct theoretical price change which occurs if the Interest Rate increases by 1%.
   optional double rho = 9;
 
   // Deleted flag is used in updates when entity is removed.
-  // Only strike_contract_id will be provided in this case.
+  //
+  // Note: Only strike_contract_id will be provided in this case.
   optional bool deleted = 10;
 }
 
-// Option calculation response
+// Option calculation response.
+//
+// Requests: OptionCalculationRequest.
 message OptionCalculationReport
 {
   enum StatusCode
   {
     /// success codes (1 - 99)
+
     // Request is processed and subscription is established.
     STATUS_CODE_SUBSCRIBED = 1;
 
@@ -1053,11 +1336,13 @@ message OptionCalculationReport
     STATUS_CODE_UPDATE = 3;
 
     // Currently subscription is disconnected. Possible reasons: communication issues, metadata update.
-    // NOTE: Clients should not resubscribe in this case, the server will restore subscription with
+    //
+    // Note: Clients should not resubscribe in this case, the server will restore subscription with
     // sending STATUS_CODE_SUBSCRIBED status.
     STATUS_CODE_DISCONNECTED = 4;
 
     /// failure codes (100+)
+
     // general failure
     STATUS_CODE_FAILURE = 101;
 
@@ -1084,14 +1369,17 @@ message OptionCalculationReport
   optional uint32 request_id = 1;
 
   // Subscription result.
-  // This field is associated with StatusCode enum type.
+  //
+  // Source: OptionCalculationReport.StatusCode.
   optional uint32 status_code = 2;
 
   // Timestamp of the latest event that caused calculations included in this report.
   optional int64 up_to_utc_time = 3;
 
   // Interest Rate is the latest price of the most active future contract determined
-  // by the currency of the option contract. E.g. interest rate for options traded
+  // by the currency of the option contract.
+  //
+  // Note: E.g. interest rate for options traded
   // in USD is the latest price of the most active Eurodollar Futures.
   // Interest Rate within a range (0;1], where 1 means 100%, 0.1 means 10%.
   optional double interest_rate = 4;
@@ -1105,16 +1393,24 @@ message OptionCalculationReport
   // Optional failure details.
   optional shared_1.Text details = 7;
 
-  // True means that requested data is complete at the moment,
+  // Note: True means that requested data is complete at the moment,
   // false means more report messages are expected for completeness.
   optional bool is_report_complete = 8 [default = true];
 }
 
 // Subscription to all RFQs from enabled exchanges.
+//
+// Limits:
+//
+// 1. The request rate is 1000 requests per hour by default.
+// 2. Only one update subscriptions is allowed.
+//
+// Responses: RFQSubscriptionReport.
 message RFQSubscriptionRequest
 {
   // Request ID, should be unique among currently processed requests.
-  // It is a required field.
+  //
+  // Required: yes.
   optional uint32 request_id = 1;
 
   // Type of RFQ subscription request.
@@ -1127,22 +1423,27 @@ message RFQSubscriptionRequest
     REQUEST_TYPE_DROP = 2;
   }
 
-  // This field is associated with RequestType enum type.
-  // It is a required field.
+  // Source: RFQSubscriptionRequest.RequestType.
+  //
+  // Required: yes.
   optional uint32 request_type = 2;
 }
 
 // RFQ subscription report.
+//
+// Requests: RFQSubscriptionRequest.
 message RFQSubscriptionReport
 {
   // ID of a corresponding request.
-  // It is a required field.
+  //
+  // Required: yes.
   optional uint32 request_id = 1;
 
   // Status code.
   enum StatusCode
   {
     /// Success codes (0 - 99)
+
     // Request is processed and subscription is established or restored after disconnection.
     STATUS_CODE_SUBSCRIBED = 1;
 
@@ -1153,12 +1454,14 @@ message RFQSubscriptionReport
     STATUS_CODE_UPDATE = 3;
 
     // Currently subscription is disconnected.
+    //
     // Possible reasons: communication issues, metadata update, subscription parameters change.
-    // NOTE: Clients should not resubscribe in this case, the server will restore subscription with
+    // Clients should not resubscribe in this case, the server will restore subscription with
     // sending STATUS_CODE_SUBSCRIBED status.
     STATUS_CODE_DISCONNECTED = 4;
 
     /// Failure codes (100+)
+
     // General failure.
     STATUS_CODE_FAILURE = 101;
 
@@ -1178,18 +1481,23 @@ message RFQSubscriptionReport
     STATUS_CODE_ACCESS_DENIED = 106;
   }
 
-  // This field is associated with StatusCode enum type.
-  // It is a required field.
+  // Source: RFQSubscriptionReport.StatusCode.
+  //
+  // Required: yes.
   optional uint32 status_code = 2;
 
   // Optional failure details.
   optional shared_1.Text details = 3;
 
   // Contract ID assigned by server.
-  // Note: in case of receiving unknown id the contract metadata can be obtained via ContractMetadataRequest.
+  //
+  // Note: If an unknown ID is received, the contract metadata can be obtained via metadata_2.ContractMetadataRequest.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 4;
 
   // List of RFQs.
-  // If it's not empty then contract_id is also filled.
-  repeated market_data_2.RFQ requests_for_quotation = 5;
+  //
+  // Note: If it's not empty then contract_id is also filled.
+  repeated RFQ requests_for_quotation = 5;
 }

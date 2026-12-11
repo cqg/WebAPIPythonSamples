@@ -5,21 +5,36 @@ syntax = "proto2";
 package trading_session_2;
 
 // Request for session information per instrument group.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 10 per client session by default.
+// 2. The number of simultaneous session information update subscriptions is 200 per client session by default.
+// 3. The request is accepted only if the user is not subscribed
+//    and there is no pending request for this information at the moment.
+//
+// Response: SessionInformationReport.
+//
+// Relates to: SessionTimeRangeRequest, TradingDayTimeRangeRequest.
 message SessionInformationRequest
 {
-  // ID of a session information from contract meta-data.
+  // ID of a session information from contract metadata.
+  //
+  // Source: metadata_2.ContractMetadata.session_info_id.
   required sint32 session_info_id = 1;
 
-  // UTC time from which session information is requested (e.g. if historical session times are necessary).
+  // UTC time from which session information is requested (e.g., if historical session times are necessary).
   // Current time is used by default.
   optional sint64 from_utc_time = 2;
 
-  // UTC time up to which session information is requested (e.g. if future session times are necessary).
+  // UTC time up to which session information is requested (e.g., if future session times are necessary).
   // Current time is used by default. This field must not be used with subscriptions.
   optional sint64 to_utc_time = 3;
 }
 
 // Report with session information.
+//
+// Request: SessionInformationRequest.
 message SessionInformationReport
 {
   // Session information ID.
@@ -52,7 +67,7 @@ message SessionSegment
   // Trading day schedule.
   repeated TradingDay trading_days = 6;
 
-  // Daily holidays. May have some sessions interday, but daily bar is not created.
+  // Daily holidays. May have some sessions interday, but a daily bar is not created.
   repeated SessionHoliday daily_holidays = 7;
 }
 
@@ -97,10 +112,11 @@ message TradingDay
 // Session times per day of week.
 // All time offsets are in milliseconds from 00:00 UTC time of a specific date that corresponds to specific day of week.
 // Offset values are optional and can be positive and negative
-// (e.g. session can be completely 'pre-open' so only pre_open_offset and post_close_offset values are set).
-// NOTE: Session times may not match exact exchange schedule especially if exchange have dynamic times
-// (e.g. session starts after publishing a settlement, after underlying contract trade, etc.)
-// or if exchange sends market data outside of session boundaries (e.g. late trades)
+// (e.g., session can be completely 'pre-open' so only pre_open_offset and post_close_offset values are set).
+//
+// Note: Session times may not match the exact exchange schedule, especially if the exchange has dynamic times
+// (e.g., session starts after publishing a settlement, after the underlying contract trades, etc.)
+// or if the exchange sends market data outside of session boundaries (e.g., late trades)
 message SessionDay
 {
   // Days of week list with the same day schedule.
@@ -119,7 +135,7 @@ message SessionDay
   optional sint64 post_close_offset = 5;
 
   // Original day if the session was reallocated to the next trading day.
-  // Holidays have to be applied to the original day.
+  // Holidays must be applied to the original day.
   // SessionDay with original day of week has a single day in the days_of_week list.
   optional DayOfWeek original_day_of_week = 6;
 }
@@ -135,12 +151,23 @@ message SessionHoliday
 }
 
 // Request for session open/close times.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 10 per client session by default.
+// 2. The request range is limited to 1 year/1000 sessions by default.
+//
+// Response: SessionTimeRangeReport.
+//
+// Relates to: SessionInformationRequest, TradingDayTimeRangeRequest.
 message SessionTimeRangeRequest
 {
-  // ID of a session information from contract meta-data.
+  // ID of a session information from contract metadata.
+  //
+  // Source: metadata_2.ContractMetadata.session_info_id.
   required sint32 session_info_id = 1;
 
-  // Exactly two of the next three fields have to be set:
+  // Exactly two of the next three fields must be set:
   // UTC time of start of the time range to get information for.
   // Sessions with post-close time > from_utc_time are returned.
   optional sint64 from_utc_time = 2;
@@ -155,13 +182,15 @@ message SessionTimeRangeRequest
   optional uint32 count = 4;
 }
 
-// This may come in multiple chunks if many items are reported.
+// Response with session open/close times.
+//
+// Request: SessionTimeRangeRequest.
 message SessionTimeRangeReport
 {
   // Session open/close times.
   repeated SessionTimeRange session_time_ranges = 1;
 
-  // Request was done for the range that was too long, so it was truncated.
+  // Request was made for the range that was too long, so it was truncated.
   optional bool truncated = 2;
 }
 
@@ -188,15 +217,26 @@ message SessionTimeRange
 }
 
 // Request for trading day open/close times.
+//
+// Limits:
+//
+// 1. The number of simultaneous requests in processing is 10 per client session by default.
+// 2. The request range is limited to 1 year/250 trading days by default.
+//
+// Response: TradingDayTimeRangeReport.
+//
+// Relates to: SessionInformationRequest, TradingDayTimeRangeRequest.
 message TradingDayTimeRangeRequest
 {
-  // ID of a session information from contract meta-data.
+  // ID of a session information from contract metadata.
+  //
+  // Source: metadata_2.ContractMetadata.session_info_id.
   required sint32 session_info_id = 1;
 
   // True if holidays should be included in the response.
   optional bool include_holidays  = 2;
 
-  // Exactly two of the next three fields have to be set:
+  // Exactly two of the next three fields must be set:
   // UTC time of start of the time range to get information for.
   // Trading days with end time > from_utc_time are returned.
   optional sint64 from_utc_time = 3;
@@ -211,13 +251,15 @@ message TradingDayTimeRangeRequest
   optional uint32 count = 5;
 }
 
-// This may come in multiple chunks if many items are reported.
+// Response with trading day open/close times.
+//
+// Request: TradingDayTimeRangeRequest.
 message TradingDayTimeRangeReport
 {
   // Trading day start/end times.
   repeated TradingDayTimeRange trading_day_time_ranges = 1;
 
-  // Request was done for the range that was too long, so it was truncated.
+  // Request was made for the range that was too long, so it was truncated.
   optional bool truncated = 2;
 }
 
@@ -238,7 +280,7 @@ message TradingDayTimeRange
   // UTC time of trading day close (last session close time).
   optional sint64 trading_day_close_utc_time = 7;
 
-  // UTC time of trading day post-close (last session post-Close time).
+  // UTC time of trading day post-close (last session post-close time).
   optional sint64 trading_day_post_close_utc_time = 3;
 
   // Primary session open UTC time of trading day.

@@ -1,0 +1,19 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/QuantityMeasure.proto";
+
+package bts.algo.params;
+
+// If Top becomes the top of book, it cancels if there is less than some threshold of size joined with it.
+message Top
+{
+   // Quantity threshold to determine whether order is on top of the book.
+   required bts.spark.QuantityMeasure top_threshold = 2;
+   // Controls how far price (in ticks) of order's child shall be away from top of the book.
+   optional uint32 ticks_off = 3 [default = 0];
+   required google.protobuf.Struct child = 10;
+}

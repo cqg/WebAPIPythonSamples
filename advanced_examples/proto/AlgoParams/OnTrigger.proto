@@ -1,0 +1,18 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+
+package bts.algo.params;
+
+enum OnTrigger
+{
+   // Launch native limit order at the trigger price.
+   Limit = 0;
+   // Launch native limit order at a price level which is N ticks better than trigger price. Better means
+   // 'more aggressive' price, i.e., higher for BUY order.
+   StaticPayup = 1;
+   // Launch payup algo order using trigger price as starting price of an order.
+   PayupAlgo = 2;
+}

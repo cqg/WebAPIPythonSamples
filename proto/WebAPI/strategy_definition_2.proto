@@ -10,49 +10,57 @@ import "common/decimal.proto";
 // Message describing a synthetic, a user defined strategy or a native spread.
 // It is a tree where terminal nodes (legs) are outright contracts, non-terminal ones are nested strategies.
 // Nodes are defined from the BUY perspective.
+//
 // Maximum strategy nesting level:
+//
 // - Synthetic strategies: 2 (i.e. strategy of strategies of legs);
 // - Exchange strategies: depends only on exchange.
+//
 // Maximum number of legs in the whole strategy:
+//
 // - Synthetic strategies: 40;
 // - Exchange strategies: depends only on exchange.
+//
 // Strategy trading operates with the node path
 // in the tree of the strategy from the root to a leg or nested strategy node.
 // The path is a string consisting of either StrategyDefinition.node_number or LegDefinition.node_number
-// at every level of the tree preceeded and separated by slash.
-// E.g.
-// "/" means the root strategy;
-// "/1" means the leg or nested strategy with node_number 1 of the root strategy;
-// "/1/2" means the leg or nested strategy with node_number 2 of a strategy S1,
-//        S1 is the strategy with node_number 1 of the root strategy,
-// "/1/2/2" means the leg with node_number 2 of a strategy S1,
-//          S1 is the strategy with node_number 2 of another strategy S2,
-//          S2 is the strategy with node_number 1 of the root strategy.
+// at every level of the tree preceded and separated by slash.
+// Examples:
+//
+// - "/" means the root strategy.
+// - "/1" means the leg or nested strategy with node_number 1 of the root strategy.
+// - "/1/2" means the leg or nested strategy with node_number 2 of a strategy S1,
+//   S1 is the strategy with node_number 1 of the root strategy.
+// - "/1/2/2" means the leg with node_number 2 of a strategy S1,
+//   S1 is the strategy with node_number 2 of another strategy S2,
+//   S2 is the strategy with node_number 1 of the root strategy.
 message StrategyDefinition
 {
-  // Using a fractional trade ratio may result in fractional lots. If so, the number of lots has to be rounded.
+  // Using a fractional trade ratio may result in fractional lots. If so, the number of lots must be rounded.
   // Rounding applies only to complex strategies with fractional quantity ratios.
   enum RoundLegMode
   {
-    // always round down, e.g. 1.1 -> 1 and -2.1 -> -2
+    // always round down, e.g., 1.1 -> 1 and -2.1 -> -2
     ROUND_LEG_MODE_DOWN = 1;
 
-    // always round up, e.g. 1.1 -> 2 and -2.1 -> -3
+    // always round up, e.g., 1.1 -> 2 and -2.1 -> -3
     ROUND_LEG_MODE_UP = 2;
 
     // round up when fractional part is 5 or greater;
-    // round down when fractional part is less than 5, e.g. 1.1 -> 1 and 1.6 -> 2
+    // round down when fractional part is less than 5, e.g., 1.1 -> 1 and 1.6 -> 2
     ROUND_LEG_MODE_MATH = 3;
   }
 
   // The strategy is of the aggregation type.
   optional bool aggregation = 1;
 
-  // If specified - defines exchange strategy, otherwise - synthetic strategy.
+  // If specified - defines exchange strategy (aka User Defined Spread/Strategy, UDS),
+  // otherwise - synthetic strategy.
   optional ExchangeStrategy exchange_strategy = 2;
 
-  // The strategy is a native spread.
-  // Note: this field can only be set by server and cannot be used in StrategyDefinitionRequest.
+  // The strategy is a native spread (strategy).
+  //
+  // Note: This field can only be set by server and cannot be used in StrategyDefinitionRequest.
   optional bool native_spread = 9;
 
   // Strategy tick size (correct price format). The tick size of the 1st leg is default.
@@ -66,8 +74,7 @@ message StrategyDefinition
   // One of RoundLegMode enums, ROUND_LEG_MODE_DOWN is default. Ignored for aggregations and exchange strategies.
   optional uint32 round_leg_mode = 5;
 
-  // Note: use node_number instead.
-  // A client value is ignored, a unique server one is populated.
+  // Note: Use node_number instead.
   optional uint32 node_index = 6 [deprecated = true];
 
   // Node number populated by server, unique between legs and nested strategies of the parent strategy,
@@ -80,13 +87,22 @@ message StrategyDefinition
 
   // User text associated with the strategy. Allowed to be specified only for non-exchange strategies.
   optional string user_description = 8;
+
+  // Whether the strategy is tradable (in general) or non-tradable. Non-tradable strategies cannot be used in
+  // order placement and any other trading operations, but can be used in synthetic calculations
+  // (for example, in time bar requests).
+  // True doesn't mean the strategy is tradable right now (it can be expired or outside trading hours).
+  // False indicates the strategy is non-tradable ever.
+  // All exchange strategies are tradable, only synthetic strategies can be non-tradable.
+  // This field should not be provided in request.
+  optional bool is_tradable = 11;
 }
 
 // Defines a strategy created by an individual and registered by an exchange for general open market trading.
 message ExchangeStrategy
 {
   // Value of this field might be chosen from the predefined list to specify requested CQG exchange strategy type.
-  // List of supported types can be found in document ExchangeStrategyRequestedCQGTypes.adoc.
+  // List of supported types can be found in document ExchangeStrategyRequestedCQGTypes.md.
   // "custom" if omitted.
   // This field is never provided in response.
   // Strategy can be created on exchange even if requested type is different than actual type recognized by exchange.
@@ -96,24 +112,23 @@ message ExchangeStrategy
 // Defines a leg (resolved contract) of a strategy.
 message LegDefinition
 {
-  // Id of the leg contract.
-  // Note: in case of receiving unknown id the contract metadata can be obtained via ContractMetadataRequest.
+  // ID of the leg contract.
+  //
+  // Note: If an unknown ID is received, the contract metadata can be obtained via metadata_2.ContractMetadataRequest.
   required uint32 contract_id = 1;
 
-  // Note: use node_number instead.
-  // A client value is ignored, a unique server one is populated.
+  // Note: Use node_number instead.
   optional uint32 node_index = 2 [deprecated = true];
 
   // Node number populated by server, unique between legs and nested strategies of the parent strategy,
   // part of node_path field in order actions.
   optional sint32 node_number = 9;
 
-  // Note: use qty_ratio field instead.
-  // This field has precision 1e-12 and can have maximum value of 9223372.
+  // Note: Use qty_ratio field instead.
   optional double double_qty_ratio = 3 [deprecated = true];
 
   // Leg quantity ratio, signed decimal, number of leg contracts to buy(positive) or sell(negative).
-  // Must be integer for an aggregation.
+  // Must be an integer for an aggregation.
   // Default is 1.
   optional cqg.Decimal qty_ratio = 8;
 
@@ -123,8 +138,8 @@ message LegDefinition
   // Applicable for legs of an aggregation or a multiplicative strategy.
   optional double price_ratio = 4;
 
-  // Price offset for this leg (correct price format), only specified for legs of an aggregation or 
-  // a multiplicative strategy.
+  // Price offset for this leg (correct price format).
+  // It is only specified for legs of an aggregation or a multiplicative strategy.
   // 0 is default.
   optional double price_offset = 5;
 
@@ -133,7 +148,8 @@ message LegDefinition
 
   // Used to calculate the quantity of equities or futures covering the option or options strategy.
   // For exchange strategy only.
-  // Note: only qty_ratio sign means side of the leg (buy if positive or sell if negative).
+  //
+  // Note: Only qty_ratio sign means side of the leg (buy if positive or sell if negative).
   optional cqg.Decimal option_delta = 7;
 }
 
@@ -143,12 +159,14 @@ message NestedStrategy
   // Nested strategy definition.
   required StrategyDefinition definition = 1;
 
-  // Id of the nested strategy, if it already exists on exchange.
-  // Note: can be provided by server in case of receiving contract metadata for multi-level strategy.
-  // Note: in case of receiving unknown id the contract metadata can be obtained via ContractMetadataRequest.
+  // ID of the nested strategy, if it already exists on the exchange.
+  //
+  // Note: May be provided by the server when receiving contract metadata for a multi-level strategy.
+  //
+  // Note: If an unknown ID is received, the contract metadata can be obtained via metadata_2.ContractMetadataRequest.
   optional uint32 contract_id = 4;
 
-  // Note: use qty_ratio field instead.
+  // Note: Use qty_ratio field instead.
   optional double double_qty_ratio = 2 [deprecated = true];
 
   // Quantity ratio, signed decimal, number of leg contracts to buy(positive) or sell(negative).
@@ -165,9 +183,9 @@ message NestedStrategy
 message StrategyNodeDefinition
 {
   // Operation on a node of the synthetic strategy.
-  // Associating an operation with a node allows using different operations, e.g. multiplication and subtraction,
-  // without introducing intermediate StrategyDefinition entities.
-  // MUL and DIV cannot be mixed with SUM within the same StrategyDefinition.node_definition array.
+  // Associating an operation with a node allows using different operations, without introducing
+  // intermediate StrategyDefinition entities.
+  // Exception: MUL and DIV cannot be mixed with SUM within the same StrategyDefinition.node_definition array.
   // i.e. node1 / node2 * node3 is allowed, but node1 / node2 + node3 is not.
   enum NodeOperation
   {
@@ -182,6 +200,7 @@ message StrategyNodeDefinition
   }
 
   // Specified node operation, one of NodeOperation enums, the default is SUM.
+  // In particular, for multiplicative strategies, the first node must define a no-op MUL or DIV operation.
   optional uint32 node_operation = 2;
 
   // Leg definition, if the node is a resolved contract.

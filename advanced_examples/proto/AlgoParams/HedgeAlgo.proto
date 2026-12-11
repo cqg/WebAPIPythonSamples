@@ -1,0 +1,22 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// (requires: multileg)
+message Hedge
+{
+   optional uint32 hedge_ticks = 4 [default = 0];
+   // If set then work only one hedge order at a time.
+   optional bool single_hedge_order = 2 [default = false];
+   // Maximum quantity to work on base leg, replenished on hedge leg fills.
+   optional uint64 show_quantity = 5 [default = 0];
+   // Pause between order slices in milliseconds.
+   optional uint32 pause_between_orders_ms = 6 [default = 0];
+   // (array of legs (2..2 legs))
+   repeated google.protobuf.Struct children = 10;
+}
