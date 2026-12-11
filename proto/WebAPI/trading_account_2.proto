@@ -6,21 +6,32 @@ package trading_account_2;
 
 import "google/protobuf/timestamp.proto";
 
-// Request for a list of accounts this user is authorized to use and/ or monitor, empty message.
+// Request for a list of accounts this user is authorized to use and / or monitor.
+//
+// Limits:
+//
+// 1. The request rate is 100 per 24 hours per session by default.
+// 2. The number of subscriptions and simultaneous requests in processing is 1 per connection by default.
+//
+// Response: AccountsReport.
 message AccountsRequest
 {
   // If true, add cryptographic signature to the responses.
+  // See CryptographicSignatureOfInformationResponses.md document for details.
   optional bool sign_responses = 1;
 }
 
 // Response with a list of authorized accounts grouped by brokerage firms and internal sales series (account groups),
-// the same account can not belong to more than one account group.
+// the same account cannot belong to more than one account group.
+//
+// Request: AccountsRequest.
 message AccountsReport
 {
   // List or brokerages with accounts the user works with.
   repeated Brokerage brokerages = 1;
 
   // Cryptographic signature.
+  // See CryptographicSignatureOfInformationResponses.md document for details.
   optional bytes signature = 2;
 }
 
@@ -56,6 +67,9 @@ message Brokerage
 // List of accounts in a sales series group.
 message SalesSeries
 {
+  // Global unique identifier of sales series.
+  optional sint32 id = 4;
+
   // Sales series number in CQG trade routing system.
   required string number = 1;
 
@@ -69,7 +83,7 @@ message SalesSeries
 // Trade routing account data.
 message Account
 {
-  // Account ID in CQG trade routing system.
+  // Account ID in the CQG trade routing system.
   required sint32 account_id = 1;
 
   // Account number in Brokerage Firm.
@@ -120,7 +134,7 @@ message Account
   // and provided via order extra attribute "PreTradeMidMarketMark" during order placement or modification.
   optional bool pre_trade_mid_market_mark_required = 11;
 
-  // This flag shows if current account can be used to place orders into external accounts.
+  // This flag shows if the current account can be used to place orders into external accounts.
   // See order_2.Order.external_account_number.
   optional bool allow_external_accounts = 12;
 
@@ -146,10 +160,61 @@ message Account
   // (see trade_routing_2.TradeSubscription.SUBSCRIPTION_SCOPE_EXCHANGE_POSITIONS)
   optional bool supports_exchange_positions_subscription = 18;
 
+  // Information about group associated with account. For group accounts only.
+  optional AccountGroupInfo account_group_info = 19;
+
+  // True if the account is managed, meaning all orders placed on the account
+  // automatically have MANAGED status.
+  optional bool is_managed_account = 20;
+
+  // True if the account is allowed to place orders using exended side.
+  // See order_2.Order.extended_side.
+  optional bool is_extended_side_allowed = 21;
+
   reserved 7;
 }
 
+// Available types of account groups.
+enum AccountGroupType
+{
+  ACCOUNT_GROUP_TYPE_UNSPECIFIED = 0;
+
+  // Margin independently (sub accounts can borrow Purchasing Power from master up to configured).
+  ACCOUNT_GROUP_TYPE_BORROW_FROM_MASTER = 1;
+
+  // Margin independently, then sum margin requirements and Purchasing Powers.
+  ACCOUNT_GROUP_TYPE_JOIN_PURCHASING_POWER = 2;
+
+  // Margin master and sub-accounts together (combine funds, orders, and positions for margin calculations).
+  ACCOUNT_GROUP_TYPE_CO_MARGIN = 3;
+
+  // Master contains accumulated positions, margin, and money for all sub accounts.
+  ACCOUNT_GROUP_TYPE_ACCUMULATED = 4;
+}
+
+// Information about accounts group.
+message AccountGroupInfo
+{
+  // ID of main account in group.
+  // It is provided both for main account in a group and for sub-accounts.
+  optional sint32 main_account_id = 1;
+
+  // This field is associated with AccountGroupType enum.
+  // It is provided both for main account in a group and for sub-accounts.
+  optional uint32 group_type = 2;
+
+  // Total number of accounts in the group, including master. This field is provided for main account in a group only.
+  optional uint32 account_count = 3;
+}
+
 // Request for balances from the last statement for all authorized accounts.
+//
+// Limits:
+//
+// 1. The request rate is 100 per 24 hours per session by default.
+// 2. The number of subscriptions and simultaneous requests in processing is 1 per connection by default.
+//
+// Response: LastStatementBalancesReport.
 message LastStatementBalancesRequest
 {
 }
@@ -160,6 +225,8 @@ message LastStatementBalancesRequest
 // and after each statement processing (if subscribed).
 // Each initial report contains a full snapshot of all balances on all accounts.
 // Each report for an active subscription contains updates only.
+//
+// Request: LastStatementBalancesRequest.
 message LastStatementBalancesReport
 {
   repeated Balance balances = 1;
@@ -168,7 +235,8 @@ message LastStatementBalancesReport
 // Balance record for one of the accounts and one of the currencies (id is used as a key for updates).
 // Values like OTE, UPL and MVO are from statements and won't be updated in real time but after each next statement.
 // Money related values are in the specified currency.
-// NOTE: Not all values for a balance record are provided by all statements,
+//
+// Note: Not all values for a balance record are provided by all statements,
 //       it is up to Brokerage to include such values and only
 //       currency and ending cash balance are required to be valid.
 message Balance
@@ -179,7 +247,7 @@ message Balance
   // Account of this balance record.
   required sint32 account_id = 2;
 
-  // Statement date this positions is related.
+  // Statement date this balance is related.
   required sint64 statement_date = 3;
 
   // Currency code.
@@ -191,7 +259,7 @@ message Balance
   // Total Account Value.
   required double total_value = 6;
 
-  // Open Trade Equity for Futures and futures-style Options.
+  // Open Trade Equity for Futures and Futures-style Options.
   required double ote = 7;
 
   // Unrealized Profit and Loss for premium-style Options and Fixed Income.
@@ -214,13 +282,22 @@ message Balance
 }
 
 // Request for currency rates for all brokerages user's accounts belong to.
+//
+// Limits:
+//
+// 1. The request rate is 100 per 24 hours per session by default.
+// 2. The number of subscriptions and simultaneous requests in processing is 1 per connection by default.
+//
+// Response: CurrencyRatesReport.
 message CurrencyRatesRequest
 {
 }
 
-// Report with currency rates per brokerage.
+// Report with the currency rates per brokerage.
 // It will be sent as a response to a corresponding request
 // and after each statement processing (if subscribed).
+//
+// Request: CurrencyRatesRequest.
 message CurrencyRatesReport
 {
   // List of rates per brokerage the user is authorized to.
@@ -257,12 +334,22 @@ message CurrencyRate
 }
 
 // Request for currency rate source contracts for all brokerages user's accounts belong to.
+//
+// Limits:
+//
+// 1. The request rate is 100 per 24 hours per session by default.
+// 2. The number of subscriptions and simultaneous requests in processing is 1 per connection by default.
+//
+// Response: CurrencyRateSourcesReport.
 message CurrencyRateSourcesRequest
 {
 }
 
 // Report with currency rate sources per brokerage.
-// Note: in case of an update, report may not include sources for all brokerages.
+//
+// Note: In case of an update, the report may not include sources for all brokerages.
+//
+// Request: CurrencyRateSourcesRequest.
 message CurrencyRateSourcesReport
 {
   // List of rate sources per brokerage the user is authorized to.
@@ -274,11 +361,12 @@ message BrokerageCurrencyRateSources
 {
   // Brokerage ID.
   // See AccountsRequest and Brokerage messages.
-  // It is a required field.
+  //
+  // Required: yes.
   optional uint32 brokerage_id = 1;
 
   // List of brokerage rate sources.
-  // In case of an update contains full list of sources.
+  // In case of an update, contains full list of sources.
   repeated CurrencyRateSource currency_rate_sources = 2;
 }
 
@@ -286,14 +374,16 @@ message CurrencyRateSource
 {
   // Base currency code (ISO-4217-based).
   // Note that cryptocurrencies use codes that are ISO-4217-style, though usually not actual
-  // ISO codes (e.g. can be longer than 3 characters).
-  // It is a required field.
+  // ISO codes (e.g., can be longer than 3 characters).
+  //
+  // Required: yes.
   optional string base_currency = 1;
 
   // Quote currency code (ISO-4217-based).
   // Note that cryptocurrencies use codes that are ISO-4217-style, though usually not actual
-  // ISO codes (e.g. can be longer than 3 characters).
-  // It is a required field.
+  // ISO codes (e.g., can be longer than 3 characters).
+  //
+  // Required: yes.
   optional string quote_currency = 2;
 
   // Realtime rate source contract for these base and quote currencies.

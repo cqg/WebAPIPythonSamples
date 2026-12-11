@@ -1,0 +1,20 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Iceberg algo splits a large order into small pieces typically to avoid moving the market or reduce risk.
+message Iceberg
+{
+   // Maximum child order size to show.
+   // (>= 1)
+   required uint64 show_quantity = 1;
+   // Pause between order slices in milliseconds.
+   optional uint32 pause_between_orders_ms = 2 [default = 0];
+   optional bool show_entire_parent_quantity = 3;
+   required google.protobuf.Struct child = 10;
+}

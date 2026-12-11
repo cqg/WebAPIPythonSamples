@@ -1,0 +1,26 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/timestamp.proto";
+
+package bts.algo.params;
+
+message TimeDuration
+{
+   // Time after which the algo will begin execution. No Slices will be released before this time. This time
+   // can be in the recent past, so long as the Computed End Time is in the future.
+   optional google.protobuf.Timestamp start_time = 11;
+   // If set, this value represents the Computed End Time. At this time, all slices in the market will be paid
+   // up. Non-working size will be cancelled.
+   optional google.protobuf.Timestamp end_time = 15;
+   // If set, this value is added to Start Time to yield the Computed End Time. At the Computed End Time, all
+   // slices in the market will be paid up. Non working size will be cancelled. This value cannot be specified
+   // with End Time. If neither this value nor End Time are set, the Computed End Time will default to End of
+   // Session.
+   // (>= 0; increment 0.25)
+   optional double max_duration_in_minutes = 30;
+   // If set then infer start time from computed/specified Duration and End Time
+   optional bool infer_start_time = 40 [default = false];
+}

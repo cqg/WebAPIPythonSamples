@@ -1,0 +1,46 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// This algo works passively at some level in the book, but monitors the opposite inside market level for
+// conditions that result in crossing the bid-ask spread up to a certain number of ticks.
+message Lean
+{
+   enum OnToward
+   {
+      // Continue to lean on initial inside market, no change.
+      NO_CHANGE = 0;
+      // Cancel the algo order.
+      CANCEL = 1;
+      // Detach the algo, leave the underlying order working.
+      // (requires: detach)
+      DETACH = 2;
+      // Lean on the new opposite inside market.
+      REPRICE = 3;
+   }
+
+   // Ratio of child order size to opposite inside size, below which the algo triggers.
+   // (>= 0)
+   optional double opposite_size_ratio = 20;
+   // Raw opposite size threshold, below which the algo triggers.
+   // (>= 0)
+   optional int64 opposite_size_raw = 30;
+   // Maximum number of ticks to chase the market.
+   optional uint32 max_chase_ticks = 2;
+   required Lean.OnToward trade_toward_behavior = 5;
+   // Set to true to trigger on imbalances as defined by imbalance_ratio, in addition to opposite size ratio
+   // and raw values.
+   optional bool enable_imbalance = 35;
+   // Algo will trigger when (SameSize - OppositeSize) / (SameSize + OppositeSize) is greater than this
+   // parameter value.
+   optional double imbalance_ratio = 40;
+   // Raw SAME size threshold, below which the algo will enact the Trade Toward Behavior.
+   // (>= 0)
+   optional int64 toward_size_raw = 50;
+   required google.protobuf.Struct child = 3;
+}

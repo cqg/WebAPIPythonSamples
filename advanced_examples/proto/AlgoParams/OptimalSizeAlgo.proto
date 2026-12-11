@@ -1,0 +1,22 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Sets child order sizes to either a random values within server side preconfigured standard deviations of
+// MBO mean gated by [randMin, randMax] or just a random values between [randMin, randMax].
+message OptimalSize
+{
+   // Randomized child sizes based on market-by-order population.
+   optional bool use_mbo = 10 [default = false];
+   // Minimum value for random sizing.
+   optional uint32 rand_min = 20 [default = 0];
+   optional bool max_if_aggressor = 15 [default = false];
+   // Maximum value for random sizing.
+   optional uint32 rand_max = 30 [default = 0];
+   required google.protobuf.Struct child = 100;
+}

@@ -23,6 +23,10 @@ New requests for algo customers:
 |`algo_strategy.py`|Create algo strategies definitions|
 |`algo_orders.py`|Send algo order requests via WebAPI|
 
+Advanced examples, in the [advanced_examples](advanced_examples/README.md) folder: CQG ALGOBUILDER orders composed
+from algo blocks, multileg algo orders, managed orders executed by linked orders, and threading-safe versions of the
+order and market data samples, with offline and online tests. They need Python 3.11 or later.
+
 ## How to use
 Please follow the steps introduced below to test the samples:
 1. In order to use the samples, a user needs to have [python 3.x](http://www.python.org/) installed
@@ -48,6 +52,8 @@ Part of Google Protocol Buffers library
 |`metadata_2_pb2.py`|Public metadata related messages|
 |`metadata_admin_2_pb2.py`|Metadata administration messages|
 |`order_2_pb2.py`|Order related messages|
+|`order_side_2_pb2.py`|Order side enums|
+|`order_statuses_2_pb2.py`|Order and transaction status enums|
 |`otc_1_pb2.py`|OTC messages|
 |`rules_1_pb2.py`|Rules server messages|
 |`strategy_2_pb2.py`|Strategy related messages|
@@ -65,8 +71,15 @@ Part of Google Protocol Buffers library
 ### \common
 | File name | Description |
 |-----------|-------------|
+|`date_pb2.py`|Date message|
 |`decimal_pb2.py`|protocol wrapper for Python, compiled from .proto|
 |`shared_1_pb2.py`|Entities shared between different protocols|
+
+### \cqg_api
+| File name | Description |
+|-----------|-------------|
+|`cqg_request_pb2.py`|Requests to the new CQG data delivery system, used by `webapi_2_pb2.py`|
+|`common\message_options_pb2.py`|Message options used by `cqg_request_pb2.py`|
 
 ### \proto
 | File name | Description |
@@ -77,13 +90,25 @@ Part of Google Protocol Buffers library
 ### \proto\common
 | File name | Description |
 |-----------|-------------|
+|`date.proto`|date message|
 |`decimal.proto`|decimal numbers wrapper|
 |`shared.proto`|Entities shared between different protocols|
+
+#### \proto\cqg_api
+| File name | Description |
+|-----------|-------------|
+|`cqg_request.proto`, `common\message_options.proto`|protocol files imported by `webapi_2.proto`|
+
+#### \proto\google\protobuf
+| File name | Description |
+|-----------|-------------|
+|`timestamp.proto`|timestamp message imported by the protocol files|
+|`descriptor.proto`|from protobuf 29.2, needed only to compile `cqg_api\common\message_options.proto`|
 
 #### \proto\WebAPI
 | File name | Description |
 |-----------|-------------|
-|[protocol files](https://partners.cqg.com/api-resources/web-api/documentation)|readable description of protocol messages in ProtoBuf format, version 2.230 last upgrade date: 10/31/2024|
+|[protocol files](https://partners.cqg.com/api-resources/web-api/documentation)|readable description of protocol messages in ProtoBuf format, version 2.303 last upgrade date: 11/17/2026|
 
 ## Notice
 When protocol files update, a user may obtain more information from the server by using the updated protocol:

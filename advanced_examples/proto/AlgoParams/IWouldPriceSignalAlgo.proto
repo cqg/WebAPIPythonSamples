@@ -1,0 +1,23 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// This algo signals its children on (assume buy, invert for sell): 1) breach of iWouldPrice = algo order
+// price - iWouldTicks * contract tick size 2) breach of iWontPrice = algo order price + iWontTicks * contract
+// tick size after either a fill or market offered at algo order price.
+message IWouldPriceSignal
+{
+   optional int32 i_would_ticks = 10 [default = 0];
+   // If set to a negative number, the unfilled balance of this order will convert to a market order if, after
+   // a partial fill, the market moves against by the specified number of ticks. If this is a positive number,
+   // the algo performs as if it were a market if touched. If zero, this go-to-market functionality is turned
+   // off
+   optional int32 i_wont_ticks = 11 [default = 0];
+   optional bool go_to_market_immediately = 12 [default = false];
+   required google.protobuf.Struct child = 100;
+}

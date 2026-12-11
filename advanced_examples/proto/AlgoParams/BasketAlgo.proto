@@ -1,0 +1,35 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Releases a group of child orders immediately or delayed by the Release Delay. Unfilled child orders are
+// cancelled when the Order Lifetime expires.
+// (requires: multileg)
+message Basket
+{
+   message LegParams
+   {
+      enum LegType
+      {
+         LIMIT = 0;
+         PAYUP = 1;
+      }
+
+      required Basket.LegParams.LegType leg_type = 1 [default = LIMIT];
+   }
+
+   // Delay, in seconds, before orders are sent. A value of 0 sends orders immediately.
+   optional uint32 release_delay_seconds = 1 [default = 0];
+   // If not fully filled within this time, remaining quantity should be cancelled.
+   // (>= 1)
+   optional uint32 order_lifetime_seconds = 2;
+   // (array of legs)
+   repeated Basket.LegParams legs = 3;
+   required google.protobuf.Struct limit_child = 4;
+   required google.protobuf.Struct payup_child = 5;
+}

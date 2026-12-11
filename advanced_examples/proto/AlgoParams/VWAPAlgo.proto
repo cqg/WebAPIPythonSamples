@@ -1,0 +1,65 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/ImpactModel.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// Uses a static bucketed, N day historical volume distribution (currently fixed to 60 days) or stochastic
+// volume distributionaugmented by realized volatility to execute over a predicted volume distribution
+// (requires: native)
+message VWAP
+{
+   enum AveragingMethod
+   {
+      // Compute Median of distribution.
+      Median = 0;
+      // Compute Mean of distribution.
+      Mean = 1;
+   }
+
+   enum ScheduleSlicingMethod
+   {
+      // Accumulate fractions of each slice from start and launch when breach 1.
+      Accumulative = 0;
+      // Distribute rest amount of order one by one lot among slices with highest probabilities.
+      Probabilistic = 1;
+   }
+
+   reserved 15;
+   reserved 50;
+   reserved "economic_model";
+   reserved "max_uncertainty_width";
+   optional TimeDuration duration = 10;
+   // Price at which algo will indiscriminately take all posted liquidity until filled.
+   // (price in instrument units)
+   optional double i_would_price = 16;
+   // How algo contols size of each slice to reduce market impact.
+   required ImpactModel impact_model = 17;
+   // Participation rate guidance factor.
+   // (>= 0; <= 1)
+   optional double percent_of_volume = 20 [default = 0.05];
+   // Bucket horizon in calendar days.
+   // (>= 1; <= 60)
+   optional uint32 time_horizon_days = 35 [default = 14];
+   // Wake Interval Seconds - time interval between two consecutive attempts to launch new slice.
+   // (>= 1; <= 86400)
+   optional uint32 wake_interval_seconds = 45 [default = 15];
+   // Controls which statistical value to compute basing on historical data distribution.
+   required VWAP.AveragingMethod averaging_method = 60;
+   // Controls usage of historical data base volume distribution when algo works with Scheduling impact model.
+   optional VWAP.ScheduleSlicingMethod schedule_slicing_method = 70 [default = Accumulative];
+   // If true, order may not complete, default false.
+   optional bool allow_incomplete = 80 [default = false];
+   // If true, adjust slice size, default false.
+   optional bool adjust_volume_curves = 81 [default = false];
+   // If true and Max Duration parameter isn't set then infer duration from historical data for best
+   // execution.
+   optional bool auto_duration = 40 [default = false];
+   required google.protobuf.Struct child = 100;
+   required google.protobuf.Struct immediate = 101;
+}

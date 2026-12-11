@@ -1,0 +1,18 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/QuantityMeasure.proto";
+
+package bts.algo.params;
+
+// Join starts working N ticks away from the market (usually) and then watches for the opposite inside to
+// become same side inside market; if there is then enough size on that market, it will join.
+message Join
+{
+   // Threshold to join the market. Zero disables join.
+   required bts.spark.QuantityMeasure join_threshold = 1;
+   required google.protobuf.Struct child = 10;
+}

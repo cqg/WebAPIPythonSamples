@@ -1,0 +1,31 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/OnTrigger.proto";
+
+package bts.algo.params;
+
+// Trailing stop order observes the market until last observed trade price reaches or crosses order's price
+// (activation price). When this happens it activates and starts to trail market N ticks away from last
+// observed trade price. As the market moves away it maintains N tick distance but as the market moves toward
+// it does not change the trailing price. If during toward move market reaches or crosses the trailing price
+// algo triggers and launches a child. Child order type is controlled by 'On Trigger' parameter, it's a limit
+// order by default.
+message TrailingStop
+{
+   // Price offset in ticks for calculating trailing price. 0 - means same price as last observed trade price,
+   // 1 - means one tick better than last observed trade price. Better means 'more aggressive' price, i.e.,
+   // higher for BUY order.
+   required uint32 trail_ticks = 1;
+   // Price offset in ticks for calculating child order price when trailing stop is triggered. 0 - means same
+   // price as last trailing price, 1 - means one tick better than last trailing price. Better means 'more
+   // aggressive' price, i.e., higher for BUY order. Used when 'On Trigger' is StaticPayup.
+   optional uint32 payup_ticks = 2;
+   // Type of child to be launched when order is triggered.
+   required OnTrigger on_trigger = 3 [default = Limit];
+   required google.protobuf.Struct limit_template = 100;
+   required google.protobuf.Struct payup_template = 101;
+}

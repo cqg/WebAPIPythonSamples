@@ -1,0 +1,30 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// On signal this order transitions from start channel to other: from Tactical to Aggressive or from
+// Aggressive to Market, signal can only be received from parent when tactical order is a child of other algo
+// which has duration.
+message Tactical
+{
+   message Channel
+   {
+      enum Value
+      {
+         Tactical = 0;
+         Aggressive = 1;
+         Market = 2;
+      }
+
+   }
+
+   // Algo start channel.
+   required Tactical.Channel.Value start_channel = 10;
+   required google.protobuf.Struct tactical_child = 100;
+   required google.protobuf.Struct aggressive_child = 110;
+}

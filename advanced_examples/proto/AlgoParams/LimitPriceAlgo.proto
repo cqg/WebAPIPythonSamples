@@ -1,0 +1,19 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+
+package bts.algo.params;
+
+// Synthetic limit price to support differing algo convention where the overall algo has a limit price it
+// can't exceed.
+message LimitPrice
+{
+   // Max allowed price for the algo child.
+   optional double limit_price = 10;
+   // Specifies where price shall be limited.
+   optional bool should_limit = 20 [default = false];
+   required google.protobuf.Struct child = 100;
+}

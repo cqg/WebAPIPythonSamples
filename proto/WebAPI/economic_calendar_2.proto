@@ -13,7 +13,9 @@ message CalendarEventValue
   optional double value = 1;
 
   // Unit in which the value has been reported.
+  //
   // Example of values:
+  //
   // 1. '%': percentages.
   // 2. 'K': 10^3
   // 3. 'M': 10^6
@@ -22,15 +24,19 @@ message CalendarEventValue
   optional string unit = 2;
 
   // Full contract symbol in CQG dialect.
-  optional string cqg_contract_symbol = 3;
+  optional string contract_symbol = 3;
 
   // Contract ID of instrument associated with this value.
-  // Note: in case of receiving unknown id the contract metadata can be obtained via
+  //
+  // Note: If an unknown ID is received, the contract metadata can be obtained via
   // metadata_2.ContractMetadataRequest.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 4;
 
   // Proposed bar unit for TimeBarRequest.
-  // This field is associated with BarUnit enum type.
+  //
+  // Source: historical_2.BarUnit.
   optional uint32 time_bar_unit = 5;
 }
 
@@ -38,6 +44,7 @@ message CalendarEventValue
 message CalendarEventDetail
 {
   // Provider event detail ID.
+  //
   // Note: The tuple of {country_id, provider_id, provider_event_category_id, provider_event_detail_id} can be used
   // for filtering of similar detail of calendar event.
   optional string provider_event_detail_id = 1;
@@ -62,21 +69,27 @@ message CalendarEventDetail
 message CalendarEvent
 {
   // Provider ID.
-  // Metadata can be obtained via CalendarEventProviderListRequest.
+  //
+  // Note: Metadata can be obtained via CalendarEventProviderListRequest.
+  //
+  // Source: CalendarEventProvider.id.
   optional sint32 provider_id = 1;
 
   // Unique identifier of the calendar event.
-  // This is a required field.
+  //
+  // Required: yes.
   optional string provider_event_id = 2;
 
   // Time of this event (can be in the future).
   optional google.protobuf.Timestamp event_utc_timestamp = 3;
 
-  // True means that event_utc_time is an exact time of the event,
+  // Note: True means that event_utc_timestamp is an exact time of the event,
   // False means that only a date of the event is provided.
   optional bool event_has_time = 4;
 
-  // Period for which the event was published. For example 'Q4'.
+  // Period (in a free format) for which the event was published.
+  //
+  // Example: 'Feb', 'Mar 9', 'Mar-May', 'Q1', 'to Nov 30', 'Week Ending', '12/26', '12/7/2025'.
   optional string period = 5;
 
   // Description.
@@ -100,50 +113,73 @@ message CalendarEvent
   // Collection of event details.
   repeated CalendarEventDetail details = 12;
 
-  // True if it's key event.
-  // This is a required field.
+  // Note: True if it's key event.
+  //
+  // Required: yes.
   optional bool is_key_event = 13;
 
   // Country ID.
-  // Metadata can be obtained via CountryListRequest.
+  //
+  // Note: Metadata can be obtained via metadata_2.CountryListRequest.
+  //
+  // Source: metadata_2.CountryMetadata.country_id.
   optional sint32 country_id = 14;
 
   // True means that an actual update is expected when the event occurs.
   optional bool actual_expected = 15;
 
   // Provider event category ID.
+  //
   // Note: The tuple of {country_id, provider_id, provider_event_category_id} can be used for filtering
   // of similar events.
   optional string provider_event_category_id = 16;
 }
 
 // Request for calendar events.
-// The server maintains a limited number of full calendar days (in UTC) of past events. The default is 65 days,
+//
+// Prerequisites: All calendar events will be filtered by customer enablements.
+// E.g., 'DJ News Service' enablement will allow calendar events from Dow Jones calendar event provider.
+//
+// Note: The server maintains a limited number of full calendar days (in UTC) of past events. The default is 65 days,
 // the actual limit is returned in the oldest available timestamp of the report.
 // Requested event time range is truncated to the oldest available timestamp.
-// For subscriptions, new or updated events are delivered if they are within the available range,
+//
+// Tips: For subscriptions, new or updated events are delivered if they are within the available range,
 // regardless of the from_ and to_utc_timestamp in the request.
-// Tip: to subscribe on new / updated events only (without receiving events for specified time range),
+// To subscribe on new / updated events only (without receiving events for specified time range),
 // you can omit both 'from_utc_timestamp' and 'to_utc_timestamp' in the request.
+//
+// Limits:
+//
+// 1. The request rate is 60 per 60 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 50 per session by default.
+// 3. The number of simultaneous update subscriptions is 1 per connection by default.
+//
+// Responses: CalendarEventListReport.
 message CalendarEventListRequest
 {
   // Time to start from.
-  // If not specified, then current time is used.
+  //
+  // Note: If not specified, then current time is used.
   optional google.protobuf.Timestamp from_utc_timestamp = 1;
 
   // Time to end with.
-  // If not specified, then current time is used.
+  //
+  // Note: If not specified, then current time is used.
   optional google.protobuf.Timestamp to_utc_timestamp = 2;
 
-  /// Filtering options
-  // If True, skip calendar events without field 'provider_event_category_id'.
+  /// Filtering options.
+
+  // Note: If True, skip calendar events without field 'provider_event_category_id'.
   optional bool skip_events_without_provider_event_category_id = 3;
 
-  // If True, skip calendar events without `details`.
+  // Note: If True, skip calendar events without `details`.
   optional bool skip_events_without_details = 4;
 }
 
 // Report with calendar events.
+//
+// Requests: CalendarEventListRequest.
 message CalendarEventListReport
 {
   // List of calendar events.
@@ -162,15 +198,18 @@ message CalendarEventListReport
 message CalendarEventProvider
 {
   // Provider ID.
-  // This is a required field.
+  //
+  // Required: yes.
   optional sint32 id = 1;
 
   // Name.
-  // This is a required field.
+  //
+  // Required: yes.
   optional string name = 2;
 
   // Description.
-  // This is a required field.
+  //
+  // Required: yes.
   optional string description = 3;
 
   // Calendar event provider is deleted (used for updates).
@@ -178,11 +217,24 @@ message CalendarEventProvider
 }
 
 // Request list of calendar event providers.
+//
+// Prerequisites: All calendar event providers will be filtered by customer enablements.
+// E.g. 'DJ News Service' enablement will allow Dow Jones calendar event provider.
+//
+// Limits:
+//
+// 1. The request rate is 5 per 5 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 10 per session by default.
+// 3. The number of simultaneous update subscriptions is 10 per session by default.
+//
+// Responses: CalendarEventProviderListReport.
 message CalendarEventProviderListRequest
 {
 }
 
 // Report with a list of calendar event providers.
+//
+// Requests: CalendarEventProviderListRequest.
 message CalendarEventProviderListReport
 {
   repeated CalendarEventProvider providers = 1;
@@ -192,10 +244,15 @@ message CalendarEventProviderListReport
 message CalendarEventType
 {
   // Country ID.
-  // Metadata can be obtained via CountryListRequest.
+  //
+  // Note: Metadata can be obtained via CountryListRequest.
+  //
+  // Source: metadata_2.CountryMetadata.country_id.
   optional sint32 country_id = 1;
 
   // Provider ID.
+  //
+  // Source: CalendarEventProvider.id.
   optional sint32 provider_id = 2;
 
   // Provider event category ID.
@@ -205,11 +262,13 @@ message CalendarEventType
   optional string provider_event_detail_id = 4;
 
   // Description of an event type category.
-  // This is a required field.
+  //
+  // Required: yes.
   optional string category_description = 5;
 
   // Description of an event type detail.
-  // This is a required field.
+  //
+  // Required: yes.
   optional string detail_description = 6;
 
   // Calendar event type is deleted (used for updates).
@@ -217,11 +276,24 @@ message CalendarEventType
 }
 
 // Request list of calendar event types.
+//
+// Prerequisites: All calendar event types will be filtered by customer enablements.
+// E.g. 'DJ News Service' enablement will allow calendar event types for Dow Jones provider.
+//
+// Limits:
+//
+// 1. The request rate is 5 per 5 seconds per session by default.
+// 2. The number of simultaneous requests in processing is 10 per session by default.
+// 3. The number of simultaneous update subscriptions is 10 per session by default.
+//
+// Responses: CalendarEventTypeListReport.
 message CalendarEventTypeListRequest
 {
 }
 
 // Report with a list of calendar event types.
+//
+// Requests: CalendarEventTypeListRequest.
 message CalendarEventTypeListReport
 {
   repeated CalendarEventType types = 1;

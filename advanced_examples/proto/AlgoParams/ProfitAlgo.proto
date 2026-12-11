@@ -1,0 +1,70 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/OnTrigger.proto";
+
+package bts.algo.params;
+
+// ProfitAlgo launches 3 target orders, each target being placed some ticks away from algo price and its
+// quantity is a fraction of algo's full quantity determined by dedicated parameter; see parameter
+// descriptions for details; sum of all target order quantity fractions shall be equal to 1.0.
+message Profit
+{
+   enum TargetOrderType
+   {
+      // Launch native limit order at the target price.
+      Limit = 1;
+      // Wait until market crosses target price level then launch trailing stop algo order.
+      TrailingStopAlgo = 2;
+   }
+
+   // If algo side Buy, it is the number of ticks below market, for Sell - above market.
+   optional uint32 target_1_price_ticks = 10 [default = 0];
+   // Fraction of algo size to be taken by this target order: 0.0 means take nothing, 1.0 - take all.
+   // (>= 0; <= 1)
+   optional double target_1_qty_pct = 11 [default = 0];
+   // Order type for first profit target.
+   optional Profit.TargetOrderType target_1_order_type = 13 [default = Limit];
+   // A tick distance from market (last trade price) to maintain when trailing stop algo is used for first
+   // profit target.
+   optional uint32 target_1_trail_ticks = 14 [default = 0];
+   // What first profit target's trailing stop order will do when triggered.
+   optional OnTrigger target_1_on_trigger = 15 [default = Limit];
+   required google.protobuf.Struct target_1_order = 12;
+   // If algo side Buy, it is the number of ticks below market, for Sell - above market.
+   optional uint32 target_2_price_ticks = 20 [default = 0];
+   // Fraction of algo size to be taken by this target order: 0.0 means take nothing, 1.0 - take all.
+   // (>= 0; <= 1)
+   optional double target_2_qty_pct = 21 [default = 0];
+   // Order type for second profit target.
+   optional Profit.TargetOrderType target_2_order_type = 23 [default = Limit];
+   // A tick distance from market (last trade price) to maintain when trailing stop algo is used for second
+   // profit target.
+   optional uint32 target_2_trail_ticks = 24 [default = 0];
+   // What second profit target's trailing stop order will do when triggered.
+   optional OnTrigger target_2_on_trigger = 25 [default = Limit];
+   required google.protobuf.Struct target_2_order = 22;
+   // If algo side Buy, it is the number of ticks below market, for Sell - above market.
+   optional uint32 target_3_price_ticks = 30 [default = 0];
+   // Fraction of algo size to be taken by this target order: 0.0 means take nothing, 1.0 - take all.
+   // (>= 0; <= 1)
+   optional double target_3_qty_pct = 31 [default = 0];
+   // Order type for third profit target.
+   optional Profit.TargetOrderType target_3_order_type = 33 [default = Limit];
+   // A tick distance from market (last trade price) to maintain when trailing stop algo is used for third
+   // profit target.
+   optional uint32 target_3_trail_ticks = 34 [default = 0];
+   // What third profit target's trailing stop order will do when triggered.
+   optional OnTrigger target_3_on_trigger = 35 [default = Limit];
+   required google.protobuf.Struct target_3_order = 32;
+   // Price offset in ticks for limit order with static payup launched on trailing stop trigger.0 - means same
+   // price as trigger price, 1 - means one tick better than trigger price. Better means 'more aggressive'
+   // price, i.e., higher for BUY order. Used when target order's trigger behavior is StaticPayup. This
+   // parameter is shared between all target orders with trailing stop order with StaticPayup trigger
+   // behavior.
+   optional uint32 trailing_stop_payup_ticks = 100 [default = 0];
+   optional google.protobuf.Struct trailing_stop_template = 200;
+}

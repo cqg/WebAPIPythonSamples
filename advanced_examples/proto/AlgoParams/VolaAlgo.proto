@@ -1,0 +1,40 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/QuotingParams.proto";
+
+package bts.algo.params;
+
+// Buy/sell options at specified volatility.
+message Vola
+{
+   message Advanced
+   {
+      // "Growth Rate, %":
+      // The growth rate of the underlying, net of dividends. Annualized percentage. The concept of growth
+      // rate is essentially the risk free rate minus the dividend yield, or r-q in textbooks.
+      // (>= -1000; <= 1000)
+      optional double growth_rate_override = 10 [default = 0];
+      // Number of business days till the expiration. Annualized with factor 1/252.
+      // (> 0)
+      optional double business_days_override = 20;
+   }
+
+   // "Limit Volatility, %":
+   // Limit price of the order in volatility percentage.
+   // (> 0; <= 1000)
+   required double sigma = 10;
+   // "Risk-free Rate, %":
+   // Risk-free interest rate for option pricing model, annualized percentage.
+   // (>= -1000; <= 1000)
+   optional double risk_free_interest_rate = 20 [default = 0];
+   // Maximum size of option order.
+   // (>= 1)
+   optional uint64 show_quantity = 30;
+   optional QuotingParams quoting = 40;
+   optional Vola.Advanced advanced = 50;
+   required google.protobuf.Struct child = 100;
+}

@@ -1,0 +1,32 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/ImpactModel.proto";
+import "AlgoParams/TimeDuration.proto";
+
+package bts.algo.params;
+
+// TimeSlice algo splits its execution into a (algo duration / interval_in_seconds) number of slices (with 1
+// second default value for wake interval) and distributes algo size into a portions to be launched at the
+// start of each slice basing on algo impact model.
+message TimeSlice
+{
+   optional TimeDuration duration = 10;
+   // Price at which algo will indiscriminately take all posted liquidity until filled.
+   // (price in instrument units)
+   optional double i_would_price = 16 [default = 0];
+   // How algo contols size of each slice to reduce market impact.
+   required ImpactModel impact_model = 17;
+   // Trade or 'wake' interval in seconds.
+   // (>= 1; <= 86400)
+   required uint32 interval_in_seconds = 20;
+   // Set this field to set child order size manually, else order size is determined by interval and Max
+   // Duration.
+   optional uint32 order_size_override = 40;
+   // If true, order may not complete, default false.
+   optional bool allow_incomplete = 50 [default = false];
+   required google.protobuf.Struct child = 100;
+}

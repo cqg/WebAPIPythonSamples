@@ -1,0 +1,53 @@
+// Copy of the CQG algo server's algo parameter definitions.
+//
+// Message, enum and field names, numbers and types must match the server definition. Server-only
+// annotations have been removed; their descriptions and limits are kept as comments.
+syntax = "proto2";
+import "google/protobuf/struct.proto";
+import "AlgoParams/TriggerPriceType.proto";
+
+package bts.algo.params;
+
+message TriggerCondition
+{
+   // Type of price for trigger order to react upon, for example opposite.
+   required TriggerPriceType price_type = 10;
+   optional bool activate_immediately = 20;
+}
+
+message TriggerPayupPrice
+{
+   enum TriggerPayupPriceType
+   {
+      BID = 0;
+      ASK = 1;
+      // (requires: native)
+      LAST_TRADE_PRICE = 2;
+      TRIGGER = 3;
+   }
+
+   required TriggerPayupPrice.TriggerPayupPriceType payup_price_type = 15;
+   required int32 payup_ticks = 20 [default = 0];
+}
+
+message TriggerAction
+{
+   required TriggerPayupPrice payup = 21;
+}
+
+message TriggerExitCondition
+{
+   optional bool timeout_enabled = 12;
+   // (<= 84600)
+   optional uint32 timeout_seconds = 22;
+   optional bool conditional_cancel = 30;
+}
+
+// Trigger order is effectively a synthetic STP/STL order.
+message Trigger
+{
+   required TriggerCondition trigger_condition = 1;
+   required TriggerAction trigger_action = 2;
+   optional TriggerExitCondition exit_condition = 3;
+   required google.protobuf.Struct child = 4;
+}

@@ -12,6 +12,8 @@ import "common/shared_1.proto";
 import "google/protobuf/timestamp.proto";
 
 // Low-level order request reject. It is sent only if direct order status updates are impossible.
+//
+// Request: OrderRequest.
 message OrderRequestReject
 {
   // ID of the order request this reject corresponds to.
@@ -22,7 +24,7 @@ message OrderRequestReject
   // Client implementation must be ready to get new values in this field.
   required uint32 reject_code = 2;
 
-  // Note: use 'details' instead.
+  // Note: Use 'details' instead.
   optional string text_message = 3 [deprecated = true];
 
   // Optional reject details message.
@@ -30,8 +32,10 @@ message OrderRequestReject
 }
 
 // Acknowledgement that CQG trade routing system received and started processing the order request.
-// It is sent only for OrderRequest actions: LiquidateAll, CancelAll, GoFlat.
+// It is sent only for OrderRequest actions: LiquidateAll, CancelAllOrders, GoFlat.
 // The result of acknowledged GoFlat request will be returned as GoFlatStatus message.
+//
+// Request: LiquidateAll, CancelAllOrders, GoFlat.
 message OrderRequestAck
 {
   // ID of the order request this acknowledgement corresponds to.
@@ -65,27 +69,29 @@ message OrderStatus
   // Order ID assigned by server to originally placed order. It stays the same regardless of modification requests.
   required string chain_order_id = 5;
 
-  // Order ID assigned by execution system (e.g. exchange).
+  // Order ID assigned by execution system (e.g., exchange).
   optional string exec_order_id = 6;
 
-  // Id used to determine a user's order in Detailed DOM.
+  // ID used to determine a user's order in Detailed DOM.
   // Is unique for an exchange. contract_id + detailed_dom_order_id pair is unique among all orders of a user.
   optional string detailed_dom_order_id = 36;
 
-  // Note: use status_utc_timestamp field instead.
+  // Note: Use status_utc_timestamp field instead.
   optional sint64 status_utc_time = 7 [deprecated = true];
 
   // Last order change time from server perspective (UTC).
-  // It is not guaranteed that order status (e.g. from different order chain) which comes later has bigger timestamp.
+  // It is not guaranteed that order status (e.g., from different order chain) which comes later has bigger timestamp.
   required google.protobuf.Timestamp status_utc_timestamp = 24;
 
-  // Note: use submission_utc_timestamp field instead.
+  // Note: Use submission_utc_timestamp field instead.
   optional sint64 submission_utc_time = 8 [deprecated = true];
 
   // Time when original order was submitted to the execution system by server (UTC).
+  // Note: will be updated each time the order is activated
+  // (e.g. if the order is either placed as parked or manually parked, and then activated).
   required google.protobuf.Timestamp submission_utc_timestamp = 25;
 
-  // Note: use fill_qty field instead.
+  // Note: Use fill_qty field instead.
   optional uint32 uint32_fill_qty = 9 [deprecated = true];
 
   // Filled quantity.
@@ -103,13 +109,13 @@ message OrderStatus
   // Could have higher precision than avg_fill_price multiplied by correct_price_scale.
   required double avg_fill_price_correct = 27;
 
-  // Note: use active_at_utc_timestamp field instead.
+  // Note: Use active_at_utc_timestamp field instead.
   optional sint64 active_at_utc_time = 12 [deprecated = true];
 
   // Time when order should be submitted to execution system as assigned by server (UTC).
   optional google.protobuf.Timestamp active_at_utc_timestamp = 26;
 
-  // Note: use remaining_qty field instead.
+  // Note: Use remaining_qty field instead.
   optional uint32 uint32_remaining_qty = 13 [deprecated = true];
 
   // Remaining (unfilled) order quantity. It is not always equal
@@ -122,16 +128,16 @@ message OrderStatus
   // List of [last] transactions.
   // In case of initial snapshot (if last_orders_update_utc_time was not set in TradeSubscription)
   // all available transactions are sent. This list can be empty if this status is sent to update order attributes only
-  // (e.g. to update prices of trailing orders).
+  // (e.g., to update prices of trailing orders).
   // It is guaranteed that this list is sorted by transaction identifier (TransactionStatus.trans_id).
   repeated TransactionStatus transaction_statuses = 15;
 
   // Time of the latest REJECTED, REJECT_CANCEL or REJECT_MODIFY transaction, if any (UTC).
-  // Note: only transactions present in this message in OrderStatus.transaction_status contribute to this field.
+  // Note: Only transactions present in this message in OrderStatus.transaction_status contribute to this field.
   optional google.protobuf.Timestamp reject_utc_timestamp = 30;
 
   // Message of the latest REJECTED, REJECT_CANCEL or REJECT_MODIFY transaction, if any.
-  // Note: only transactions present in this message in OrderStatus.transaction_status contribute to this field.
+  // Note: Only transactions present in this message in OrderStatus.transaction_status contribute to this field.
   optional string reject_message = 31;
 
   // Time of the latest ACK_CANCEL transaction, if any (UTC).
@@ -140,12 +146,15 @@ message OrderStatus
   // Time of the latest FILL transaction, if any (UTC).
   optional google.protobuf.Timestamp fill_utc_timestamp = 33;
 
+  // Time of the order expiration (UTC).
+  optional google.protobuf.Timestamp expiration_utc_timestamp = 49;
+
   // Whether there is FILL_CORRECT with updated quantity. Canceled and busted fills are ignored.
-  // Note: only transactions present in this message in OrderStatus.transaction_status contribute to this field.
+  // Note: Only transactions present in this message in OrderStatus.transaction_status contribute to this field.
   optional bool has_fill_with_modified_qty = 34 [deprecated = true];
 
   // Whether there is FILL_CORRECT with updated price. Canceled and busted fills are ignored.
-  // Note: only transactions present in this message in OrderStatus.transaction_status contribute to this field.
+  // Note: Only transactions present in this message in OrderStatus.transaction_status contribute to this field.
   optional bool has_fill_with_modified_price = 35 [deprecated = true];
 
   // User who placed the order, or user on whose behalf the order was placed.
@@ -161,25 +170,26 @@ message OrderStatus
 
   // Multiple OrderStatus and PositionStatus messages in a single ServerMsg can reference the same contract.
   // If the contract is unknown to the client before this ServerMsg,
-  // contract meta-data will be added in at least one of them.
+  // contract metadata will be added in at least one of them.
   // If in your code you process orders first and positions second then during processing orders you may
   // encounter order with yet unknown contract_id.
   // In this case you should look for matching contract metadata in positions.
   // The opposite is also true: contract metadata for positions can be in order status messages.
   repeated metadata_2.ContractMetadata contract_metadata = 19;
 
-  // Id of an account for this order status.
+  // ID of an account for this order status.
   // Some fields and nested messages of OrderStatus message may be different
   // for different accounts for the same order (i.e. same order_id).
   required sint32 account_id = 20;
 
-  // If the order is part of a compound order then this field describe the structure of the compound.
+  // If the order is part of a compound order, then this field describes the structure of the compound.
   optional CompoundOrderStructure compound_order_structure = 21;
 
   // The number of active (not resolved) hangs on this synthetic strategy order.
   optional uint32 hang_count = 22;
 
-  // Synthetic order's outright properties
+  // 1. Trading parameters for orders on synthetic strategies.
+  // 2. Properties of child/leg orders spawned by execution of synthetic/algo orders.
   optional strategy_2.SyntheticStrategyProperties strategy_properties = 23;
 
   // Cross transaction ID assigned by exchange.
@@ -220,6 +230,24 @@ message OrderStatus
 
   // Identifier that is used to match two filled care orders.
   optional string fill_care_order_request_id = 48;
+
+  // Total quantity of allocated fills for the allocation order.
+  // If allocated_qty < fill_qty, it means that not all fills have been allocated.
+  // This field is changed by transaction with FILLS_ALLOCATION status.
+  // See AllocationRequest.
+  optional cqg.Decimal allocated_qty = 50;
+
+  // Remaining (unfilled) order quantity without executing order leg qty working to execute.
+  // Provided only for managed orders.
+  optional cqg.Decimal remaining_qty_without_exec_orders = 51;
+
+  // If true, indicates that this account has lost access to this order.
+  // Client applications may remove any stored information about this order.
+  optional bool access_removed = 52;
+
+  // chain_order_id of a compound contingent leg from which
+  // this order chain was forked as a result of OPO partial fill.
+  optional string contingent_source_chain_order_id = 53;
 }
 
 // Status of a specific transaction.
@@ -231,12 +259,13 @@ message TransactionStatus
 
   // Order transaction identifier.
   // For all transactions within order chain it is guaranteed that:
-  // 1) Transaction identifier is unique.
-  // 2) The later transaction has greater transaction identifier than the earlier one.
+  //
+  // 1. Transaction identifier is unique.
+  // 2. The later transaction has greater transaction identifier than the earlier one.
   required uint64 trans_id = 2 [jstype = JS_STRING];
 
   // Transaction time assigned by server (UTC).
-  // Note: use trans_utc_timestamp field instead.
+  // Note: Use trans_utc_timestamp field instead.
   optional sint64 trans_utc_time = 3 [deprecated = true];
 
   // Transaction time assigned by server (UTC).
@@ -245,13 +274,13 @@ message TransactionStatus
   // Reference transaction ID to the previous fill transaction for a bust, cancel or correction.
   optional uint64 ref_trans_id = 4 [jstype = JS_STRING];
 
-  // If order is modified, this client order ID of the order before modification.
+  // If the order is modified, this client order ID of the order before modification.
   optional string orig_cl_order_id = 5;
 
   // Client order ID of the order at the transaction moment.
   required string cl_order_id = 6;
 
-  // Note: use fill_qty field instead.
+  // Note: Use fill_qty field instead.
   optional uint32 uint32_fill_qty = 7 [deprecated = true];
 
   // Filled quantity for fill transactions or updated quantity for fill correction.
@@ -260,135 +289,140 @@ message TransactionStatus
   // Fill price for fill transactions or updated price for fill correction.
   optional sint64 scaled_fill_price = 8;
 
+  // Fill price for fill transactions or updated price for fill correction in correct price format.
+  // Could have higher precision than scaled_fill_price multiplied by correct_price_scale in some cases
+  // (fills allocation for example).
+  optional double correct_fill_price = 70;
+
   // List of specific per leg trades (more than one for strategies).
+  // Not present for orders on synthetic strategies.
   repeated Trade trades = 9;
 
   // List of leg order fills that contribute to a synthetic strategy order fill.
   // Present if the transaction is of type FILL or FILL_CORRECT and this order is a synthetic strategy order.
-  // Mutually exclusive with 'trade' attribute.
+  // Mutually exclusive with 'trades' attribute.
+  // Not present for algo orders on synthetic strategies.
   repeated strategy_2.StrategyLegFill strategy_leg_fills = 38;
 
   // Details of the hang
   optional strategy_2.SyntheticHang synthetic_hang = 39;
 
-  // Note: use prev_order_qty field instead.
+  // Note: Use prev_order_qty field instead.
   optional uint32 uint32_prev_order_qty = 10 [deprecated = true];
 
-  // If order is modified, this is the previous order size.
+  // If the order is modified, this is the previous order size.
   optional cqg.Decimal prev_order_qty = 53;
 
-  // Note: use order_qty field instead.
+  // Note: Use order_qty field instead.
   optional uint32 uint32_order_qty = 11 [deprecated = true];
 
-  // If order is modified, this is the updated order size.
+  // If the order is modified, this is the updated order size.
   optional cqg.Decimal order_qty = 54;
 
-  // If order is modified, this is the previous order limit price.
+  // If the order is modified, this is the previous order limit price.
   optional sint64 scaled_prev_limit_price = 12;
 
-  // If order is modified, this is the updated order limit price.
+  // If the order is modified, this is the updated order limit price.
   optional sint64 scaled_limit_price = 13;
 
-  // If order is modified, this is the previous order stop price.
+  // If the order is modified, this is the previous order stop price.
   optional sint64 scaled_prev_stop_price = 14;
 
-  // If order is modified, this is the updated order stop price.
+  // If the order is modified, this is the updated order stop price.
   optional sint64 scaled_stop_price = 15;
 
-  // Note: use prev_visible_qty field instead.
+  // Note: Use prev_visible_qty field instead.
   optional uint32 uint32_prev_visible_qty = 16 [deprecated = true];
 
-  // If order is modified, this is the previous visible order size.
+  // If the order is modified, this is the previous visible order size.
   optional cqg.Decimal prev_visible_qty = 55;
 
-  // Note: use visible_qty field instead.
+  // Note: Use visible_qty field instead.
   optional uint32 uint32_visible_qty = 17 [deprecated = true];
 
-  // If order is modified, this is the updated visible order size.
+  // If the order is modified, this is the updated visible order size.
   optional cqg.Decimal visible_qty = 56;
 
-  // Note: use prev_min_visible_qty field instead.
+  // Note: Use prev_min_visible_qty field instead.
   optional uint32 uint32_prev_min_visible_qty = 18 [deprecated = true];
 
-  // If order is modified, this is the previous min visible order size.
+  // If the order is modified, this is the previous min visible order size.
   optional cqg.Decimal prev_min_visible_qty = 57;
 
-  // Note: use min_visible_qty field instead.
+  // Note: Use min_visible_qty field instead.
   optional uint32 uint32_min_visible_qty = 19 [deprecated = true];
 
-  // If order is modified, this is the updated min visible order size.
+  // If the order is modified, this is the updated min visible order size.
   optional cqg.Decimal min_visible_qty = 58;
 
-  // Note: use prev_fill_qty field instead.
+  // Note: Use prev_fill_qty field instead.
   optional uint32 uint32_prev_fill_qty = 20 [deprecated = true];
 
-  // If fill is modified, the previous size is reported here.
+  // If the fill is modified, the previous size is reported here.
   optional cqg.Decimal prev_fill_qty = 59;
 
-  // If fill is modified, the previous price is reported here.
+  // If the fill is modified, the previous price is reported here.
   optional sint64 scaled_prev_fill_price = 21;
 
-  // If order is modified, this is the previous order type.
+  // If the order is modified, this is the previous order type.
   // This field is associated with Order.OrderType enum type.
   optional uint32 prev_order_type = 22;
 
-  // If order is modified, this is the updated order type.
+  // If the order is modified, this is the updated order type.
   // This field is associated with Order.OrderType enum type.
   optional uint32 order_type = 23;
 
-  // If order is modified, these are the previous exec instructions.
+  // If the order is modified, these are the previous exec instructions.
   // This field is associated with Order.ExecInstruction enum type.
   repeated uint32 prev_exec_instructions = 24;
 
-  // If order is modified, these are the updated exec instructions.
+  // If the order is modified, these are the updated exec instructions.
   // This field is associated with Order.ExecInstruction enum type.
   repeated uint32 exec_instructions = 25;
 
-  // If order is modified, this is the previous duration.
+  // If the order is modified, this is the previous duration.
   // This field is associated with Order.Duration enum type.
   optional uint32 prev_duration = 26;
 
-  // If order is modified, this is the new duration.
+  // If the order is modified, this is the new duration.
   // This field is associated with Order.Duration enum type.
   optional uint32 duration = 27;
 
-  // If order is modified, this is the previous date then the order should expire  (see Order.good_thru_date).
+  // If the order is modified, this is the previous date then the order should expire  (see Order.good_thru_date).
   optional sint64 prev_good_thru_date = 28;
 
-  // If order is modified, this is the updated date then the order should expire  (see Order.good_thru_date).
-  // The value of duration field must be set to GTD when this date value is specified.
+  // If the order is modified, this is the updated date then the order should expire  (see Order.good_thru_date).
+  // The value of duration field must be set to DURATION_GTD when this date value is specified.
   optional sint64 good_thru_date = 29;
 
-  // If order request is rejected, this is rejection code.
+  // If the order request is rejected, this is rejection code.
   // See https://help.cqg.com/apihelp/#!Documents/rejectcodesfixconnectorderrouting.htm for the list of values.
   optional uint32 reject_code = 30;
 
   // If present, identifies the counterpart of the order fill, as reported by the execution system.
   optional string fill_counterparty = 31;
 
-  // Order identifier assigned by server when sending the order to execution system.
+  // Order identifier assigned by server when sending the order to the execution system.
   optional string route_cl_order_id = 32;
 
   // Additional transaction details.
   optional string text_message = 33;
 
-  // If order is modified, this is the previous time then the order should expire  (see Order.good_thru_utc_time).
-  // Note: use prev_good_thru_utc_timestamp field instead.
+  // Note: Use prev_good_thru_utc_timestamp field instead.
   optional sint64 prev_good_thru_utc_time = 34 [deprecated = true];
 
-  // If order is modified, this is the previous time then the order should expire  (see Order.good_thru_utc_timestamp).
+  // If the order is modified, this is the previous time then the order should expire
+  // (see Order.good_thru_utc_timestamp).
   optional google.protobuf.Timestamp prev_good_thru_utc_timestamp = 41;
 
-  // If order is modified, this is the updated time then the order should expire  (see Order.good_thru_utc).
-  // The value of duration field must be set to GTT when this time value is specified.
-  // Note: use good_thru_utc_timestamp field instead.
+  // Note: Use good_thru_utc_timestamp field instead.
   optional sint64 good_thru_utc_time = 35 [deprecated = true];
 
-  // If order is modified, this is the updated time then the order should expire  (see Order.good_thru_utc).
+  // If the order is modified, this is the updated time then the order should expire  (see Order.good_thru_utc).
   // The value of duration field must be set to GTT when this time value is specified.
   optional google.protobuf.Timestamp good_thru_utc_timestamp = 42;
 
-  // True if fill was made as aggressive. False if fill was made as passive. Abscence of value means undefined.
+  // True if the fill was made as aggressive. False if the fill was made as passive. Absence of value means undefined.
   optional bool is_aggressive = 64;
 
   // OrderRequest.client_regulatory_algorithm_id value echoed back from the latest order request.
@@ -405,7 +439,7 @@ message TransactionStatus
   optional uint32 mifid_algorithm_id_type = 44;
 
   // The MiFID algorithm ID associated with the order request for execution in this account.
-  // It may have no relation to mifid_algorithm_id, e.g. in case client supplied a mifid_algorithm_id
+  // It may have no relation to mifid_algorithm_id, e.g., if client supplied a mifid_algorithm_id
   // and then a server-side algorithm was used, its identifier would be applied to the order instead.
   optional string mifid_applied_algorithm_id = 45;
 
@@ -456,15 +490,36 @@ message TransactionStatus
 
   // User who modified or canceled the order, or user on whose behalf the order was modified or canceled.
   // It is present in the following cases:
+  //
   // 1. For real time events:
   //    - If transaction status is IN_TRANSIT, SUSPEND or ACTIVEAT;
   //    - If a trader who initiated this transaction is different from the trader who initiated the previous
   //      transaction, and if the current transaction has one of the following statuses:
   //      IN_MODIFY, IN_CANCEL, REJECT_MODIFY, REJECT_CANCEL, or UPDATE (when available).
   // 2. For past events:
-  //    - If transaction has one of these statuses: IN_TRANSIT, SUSPEND, ACTIVEAT, IN_MODIFY, IN_CANCEL, REJECT_MODIFY,
-  //      REJECT_CANCEL or UPDATE (when available).
+  //    - If the transaction has one of these statuses: IN_TRANSIT, SUSPEND, ACTIVEAT, IN_MODIFY, IN_CANCEL,
+  //      REJECT_MODIFY, REJECT_CANCEL or UPDATE (when available).
   optional string username = 69;
+
+  // If the order is modified, this is the previous extended side.
+  //
+  // Source: order_side_2.OrderExtendedSide.
+  optional uint32 prev_extended_side = 71;
+  
+  // If the order is modified, this is the new extended side.
+  //
+  // Source: order_side_2.OrderExtendedSide.
+  optional uint32 extended_side = 72;
+
+  // If the order is modified, this is the previous locate ID.
+  //
+  // Refer to the Order.locate_id field comment for additional details.
+  optional string prev_locate_id = 73;
+
+  // If the order is modified, this is the new locate ID.
+  //
+  // Refer to the Order.locate_id field comment for additional details.
+  optional string locate_id = 74;
 
   reserved 50, 51;
 }
@@ -472,7 +527,7 @@ message TransactionStatus
 // Trade per specific outright contract.
 message Trade
 {
-  // Trade ID assigned by server, unique within account.
+  // Trade ID assigned by the server, unique within account.
   required string trade_id = 1;
 
   // Server contract identifier.
@@ -481,8 +536,7 @@ message Trade
   // Brokerage statement date this trade corresponds to (in time format, convert to date only).
   required sint64 statement_date = 3;
 
-  // Time of the trade (UTC).
-  // Note: use trade_utc_timestamp field instead.
+  // Note: Use trade_utc_timestamp field instead.
   optional sint64 trade_utc_time = 4 [deprecated = true];
 
   // Time of the trade (UTC).
@@ -499,10 +553,16 @@ message Trade
   required double price_correct = 13;
 
   // Trade side.
-  // This field is associated with Order.Side enum type.
+  //
+  // Source: order_side_2.OrderSide.
   required uint32 side = 7;
 
-  // Note: use qty field instead.
+  // Trade extended side.
+  //
+  // Source: order_side_2.OrderExtendedSide.
+  optional uint32 extended_side = 20;
+
+  // Note: Use qty field instead.
   optional uint32 uint32_qty = 8 [deprecated = true];
 
   // Trade size.
@@ -512,10 +572,10 @@ message Trade
   // (may or may not match counter-party reported for the order fill).
   optional string trade_counterparty = 9;
 
-  // True if trade was made as aggressive. False if trade was made as passive. Abscence of value means undefined.
+  // True if trade was made as aggressive. False if trade was made as passive. Absence of value means undefined.
   optional bool is_aggressive = 10;
 
-  // Execution id of the leg fill
+  // Execution ID of the leg fill
   optional string leg_execution_id = 11;
 
   // Open/close effect of the trade as a result of the corresponding open_close_instruction.
@@ -530,7 +590,7 @@ message Trade
 
   // When this field is present, the contract_id field contains the server contract identifier of a relative
   // symbol (e.g., in case of relative daily futures), and the specific_contract_id contains the server
-  // contract identifier of the specific symbol (e.g. the specific instrument mapped to the relative daily
+  // contract identifier of the specific symbol (e.g., the specific instrument mapped to the relative daily
   // future at the moment of this trade).
   optional uint32 specific_contract_id = 18;
 
@@ -557,16 +617,16 @@ message CompoundOrderStructure
   // ID of the compound order assigned by client.
   required string cl_compound_id = 2;
 
-  // List of entires.
+  // List of entries.
   repeated CompoundOrderStructureEntry compound_order_entries = 3;
 
   // Offset in ticks from fill price.
-  // New order price will be calculated as
+  // The new order price will be calculated as
   // (fill price + offset) for buy master orders and (fill price - offset) for sell master orders.
   optional sint32 profit_offset = 4;
 
   // Offset in ticks from fill price.
-  // New order price will be calculated as
+  // The new order price will be calculated as
   // (fill price - offset) for buy master orders and (fill price + offset) for sell master orders.
   optional sint32 loss_offset = 5;
 
@@ -575,10 +635,10 @@ message CompoundOrderStructure
   optional sint32 stop_limit_offset = 6;
 }
 
-// Entry of a compound order structure. One of optional fields is specified.
+// Entry of a compound order structure. One of the optional fields is specified.
 message CompoundOrderStructureEntry
 {
-  // Regular order id as assigned by server.
+  // Regular order ID as assigned by server.
   optional string chain_order_id = 1;
 
   // Sub-compound order structure entry.
@@ -598,31 +658,22 @@ enum SpeculationType
   SPECULATION_TYPE_HEDGE = 3;
 }
 
-// Trade routing order. It is used as new order request and as a part of order status updates.
+// Trade routing order. It is used as a new order request and as a part of order status updates.
 message Order
 {
-  enum Side
-  {
-    // Describes purchasing side of a trade.
-    SIDE_BUY = 1;
-
-    // Describes selling side of a trade.
-    SIDE_SELL = 2;
-  }
-
   enum OrderType
   {
     // Market order, buy or sell by the best available opposite price.
     ORDER_TYPE_MKT = 1;
 
-    // Limit order, buy or sell by price that is the same or better then specified limit price.
+    // Limit order, buy or sell by price that is the same or better than specified limit price.
     ORDER_TYPE_LMT = 2;
 
     // Stop order, Order becomes a Market when market reaches order's stop price
     // (which is on opposite side of market).
     ORDER_TYPE_STP = 3;
 
-    // Stop-limit order, Order becomes a Limit when market reaches order's stop price.
+    // Stop-limit order, Order becomes a Limit when the market reaches the order's stop price.
     ORDER_TYPE_STL = 4;
 
     // Cross order type. See also CrossOrderParameters message.
@@ -678,22 +729,42 @@ message Order
     // This order type is used by OTC to pull up to order size quantity from the exchange on the opposite side.
     EXEC_INSTRUCTION_ICO = 15;
 
-    reserved 9, 100 to 199;
+    // Complex Order Request for Quote (LMT).
+    EXEC_INSTRUCTION_CRFQ_LMT = 16;
+
+    // Complex Order Request for Quote (MKT).
+    EXEC_INSTRUCTION_CRFQ_MKT = 17;
+
+    // Market Order with Protection.
+    // Executes only within a predefined price range, helping prevent fills at extreme or unfavorable prices.
+    EXEC_INSTRUCTION_MKTPROT = 18;
+
+    // Stop Order with Protection.
+    // Executes only within a predefined price range, helping prevent fills at extreme or unfavorable prices.
+    EXEC_INSTRUCTION_STPPROT = 19;
+
+    // LME Cross Order.
+    // Order type must be ORDER_TYPE_CROSS, cross_order_parameters must be set,
+    // extra_attributes must be populated according to the exchange requirements,
+    // see help page for additional information.
+    EXEC_INSTRUCTION_LME_CROSS = 109;
+
+    reserved 9, 100 to 108, 110 to 199;
   }
 
   enum Duration
   {
-    // Day order. Order is working through the current trading day only.
+    // Day order. The order is working through the current trading day only.
     DURATION_DAY = 1;
 
-    // Good Til Canceled. Order is working until canceled or until the contract is no longer available for trading.
+    // Good Til Canceled. The order is working until canceled or until the contract is no longer available for trading.
     DURATION_GTC = 2;
 
-    // Good Til Date. Order is working through the specified trade date (good_thru_date) for the contract.
+    // Good Til Date. The order is working through the specified trade date (good_thru_date) for the contract.
     // Note: Exchange must have a trading session for the contract for the specified trade date.
     DURATION_GTD = 3;
 
-    // Good Til Time. Order is working until the specified time.
+    // Good Til Time. The order is working until the specified time.
     DURATION_GTT = 4;
 
     // Fill and Kill. Immediately fill as many as possible and cancel the rest.
@@ -741,19 +812,23 @@ message Order
     OPEN_CLOSE_INSTRUCTION_CLOSE_YESTERDAY = 3;
   }
 
-  // Id of an account that is/ was used to place an order.
+  // ID of an account that is/ was used to place an order.
+  //
+  // Source: trading_account_2.Account.account_id.
   required sint32 account_id = 1;
 
   // Client side time when an order was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 2 [deprecated = true];
 
   // Client side time when an order was submitted (UTC).
-  // If specified by the user it's used instead of when_utc_time field
+  // If specified by the user, it's used instead of when_utc_time field
   // (at least one of these fields has to be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 27;
 
-  // Server side contract Id of the order (see ContractMetadata message).
+  // Server side contract ID of the order.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   required uint32 contract_id = 3;
 
   // Client order identifier.
@@ -779,11 +854,18 @@ message Order
   optional sint64 good_thru_date = 8;
 
   // Order side.
-  // This field is associated with Side enum type.
   // This field is required for all order types except for ORDER_TYPE_CROSS.
   // For orders with ORDER_TYPE_CROSS order type this field is not relevant and ignored.
   // See CrossOrderParameters.side_allocation field instead.
+  //
+  // Source: order_side_2.OrderSide.
   optional uint32 side = 9;
+
+  // Extended order side.
+  // Additional extension to the Order.side.
+  //
+  // Source: order_side_2.OrderExtendedSide.
+  optional uint32 extended_side = 48;
 
   // Limit price of the order (required for Limit and Stop-limit orders).
   optional sint64 scaled_limit_price = 10;
@@ -791,13 +873,13 @@ message Order
   // Stop price of the order (required for Stop and Stop-limit orders).
   optional sint64 scaled_stop_price = 11;
 
-  // Note: use qty field instead.
+  // Note: Use qty field instead.
   optional uint32 uint32_qty = 12 [deprecated = true];
 
-  // Note: use visible_qty field instead.
+  // Note: Use visible_qty field instead.
   optional uint32 uint32_visible_qty = 13 [deprecated = true];
 
-  // Note: use min_visible_qty field instead.
+  // Note: Use min_visible_qty field instead.
   optional uint32 uint32_min_visible_qty = 14 [deprecated = true];
 
   // Total positive size of the order.
@@ -816,7 +898,7 @@ message Order
   // or TransactionStatus.is_automated to read the value for an order.
   optional bool is_manual = 15 [deprecated = true];
 
-  // True if order is used for closing/ reducing a position, opening/ increasing otherwise
+  // True if the order is used for closing/ reducing a position, opening/ increasing otherwise
   // (omit this field if there is no need to be explicit). Deprecated, refer to open_close_instruction.
   optional bool is_close = 16 [deprecated = true];
 
@@ -828,29 +910,29 @@ message Order
 
   // Trailing peg to follow specific side of the market (for limit orders only).
   // This field is associated with TrailingPeg enum type.
-  // Note: order request is rejected if this field is set for stop or stop-limit order.
+  // Note: Order request is rejected if this field is set for stop or stop-limit order.
   optional uint32 trailing_peg = 19;
 
-  // Note: use trigger_qty instead.
+  // Note: Use trigger_qty instead.
   optional uint32 uint32_trigger_qty = 20 [deprecated = true];
 
   // Trigger quantity (threshold) as additional stop order activation condition.
   optional cqg.Decimal trigger_qty = 37;
 
-  // Time when order should be submitted to execution system as assigned by client (UTC).
-  // Note: use activation_utc_timestamp field instead.
+  // Time when the order should be submitted to the execution system as assigned by client (UTC).
+  // Note: Use activation_utc_timestamp field instead.
   optional sint64 activation_utc_time = 21 [deprecated = true];
 
-  // Time when order should be submitted to execution system as assigned by client (UTC).
-  // If specified by the user it's used instead of activation_utc_time field.
+  // Time when the order should be submitted to the execution system as assigned by client (UTC).
+  // If specified by the user, it's used instead of activation_utc_time field.
   optional google.protobuf.Timestamp activation_utc_timestamp = 28;
 
-  // Time when order should be suspended (parked) (UTC).
-  // Note: use suspension_utc_timestamp field instead.
+  // Time when the order should be suspended (parked) (UTC).
+  // Note: Use suspension_utc_timestamp field instead.
   optional sint64 suspension_utc_time = 22 [deprecated = true];
 
-  // Time when order should be suspended (parked) (UTC).
-  // If specified by the user it's used instead of suspension_utc_time field.
+  // Time when the the order should be suspended (parked) (UTC).
+  // If specified by the user, it's used instead of suspension_utc_time field.
   optional google.protobuf.Timestamp suspension_utc_timestamp = 29;
 
   // User specific attributes.
@@ -859,29 +941,30 @@ message Order
   // Violation of the fields formatting leads to rejection of requests that contain UserAttribute.
   // Note that despite punctuation is allowed, it can cause issues with 3rd party tools and formats like CSV.
   // Order comment is provided for an order via UserAttribute with "name" set to "comment" and "value" set to
-  // the order comment. Depending on order route, a limit on order comment length can be imposed.
-  // If that limit is exceeded, order comment is skipped, but order is not rejected.
+  // the order comment. Depending on the order route, a limit on the order comment length can be imposed.
+  // If that limit is exceeded, the order comment is skipped, but order is not rejected.
   repeated user_attribute_2.UserAttribute user_attributes = 23;
 
   // List of order extra attributes.
   // Such attributes are used for Pre-Trade Mid-Market Mark, Algo Strategies and other purposes.
   repeated shared_1.NamedValue extra_attributes = 38;
 
-  // Case-sensitive identifier (abbreviation) of algorithm used to execute the order (e.g. VWAP, TWAP, etc.).
+  // Case-sensitive identifier (abbreviation) of algorithm used to execute the order (e.g., VWAP, TWAP, etc.).
   optional string algo_strategy = 39;
 
   // Date and time for GTT order (UTC) when the order should expire.
-  // Note: use good_thru_utc_timestamp field instead.
+  // Note: Use good_thru_utc_timestamp field instead.
   optional sint64 good_thru_utc_time = 24 [deprecated = true];
 
   // Date and time for GTT order (UTC) when the order should expire.
-  // If specified by the user it's used instead of good_thru_utc_time field.
+  // If specified by the user, it's used instead of good_thru_utc_time field.
   optional google.protobuf.Timestamp good_thru_utc_timestamp = 30;
 
   // Flag used by the client for marking the user attributes checked/unchecked.
   optional bool is_user_attribute_checked = 25 [default = true];
 
-  // Synthetic strategy trading parameters, applicable only if contract_id designates a synthetic strategy.
+  // Strategy trading parameters, applicable only if contract_id designates a synthetic,
+  // user defined or native strategy.
   // If the parameter is not applicable for the order the default value is used.
   optional strategy_2.StrategyTradingParameters strategy_trading_parameters = 26;
 
@@ -898,22 +981,23 @@ message Order
   // FIA Execution Source Code value for the placement.
   // Overrides the value CQG would otherwise automatically assign
   // to the operation based on trader-account configuration.
-  // Refer to https://www.fia.org/articles/fia-and-fia-tech-release-guidelines-simplified-execution-source-code
+  // Refer to https://www.fia.org/articles/fia-and-fia-tech-release-guidelines-simplified-execution-source-code.
   // Possible values:
-  // W - Desk
-  // Y - Electronic (Default)
-  // C - Vendor-provided Platform billed by Executing Broker
-  // G - Sponsored Access via Exchange API or FIX provided by Executing Broker
-  // H - Premium Algorithmic Trading Provider billed by Executing Broker
-  // D - Other, including Other-provided Screen
+  //
+  // * W - Desk
+  // * Y - Electronic (Default)
+  // * C - Vendor-provided Platform billed by Executing Broker
+  // * G - Sponsored Access via Exchange API or FIX provided by Executing Broker
+  // * H - Premium Algorithmic Trading Provider billed by Executing Broker
+  // * D - Other, including Other-provided Screen
   optional string execution_source_code = 41;
 
   // Cross order parameters.
   // It must be specified if order_type is ORDER_TYPE_CROSS.
   optional CrossOrderParameters cross_order_parameters = 42;
 
-  // Unique identifier of account within the exchange's Member to place order on it.
-  // This account can be external for CQG. Placing order on such account may require
+  // Unique identifier of account within the exchange's Member to place an order on it.
+  // This account can be external for CQG. Placing order on such an account may require
   // providing additional exchange-specific information via Order.extra_attributes field.
   // See order_2.ExternalAccount.external_account_number and trading_account_2.Account.allow_external_accounts.
   optional string external_account_number = 43;
@@ -921,7 +1005,45 @@ message Order
   // Specifies that the order is Care order.
   optional bool is_care_order = 44;
 
+  // List of allocated accounts. Allows to allocate quantity between different accounts.
+  // It must be specified to place an allocation order.
+  repeated AllocatedAccount allocated_accounts = 45;
+
+  // The link is present when executing order leg(s) are linked to managed order(s).
+  // Provided by server both for managed and executing Order messages
+  // (see ManagedOrderLink comments for details).
+  // Provided by server even if there is no trade subscription to corresponding linked order accounts.
+  optional ManagedOrderLink managed_order_link = 46;
+
+  // Approval from a broker to lend the equity being sold short.
+  // As a sell short order attribute, locate_id is the identifier for the broker.
+  // Supported length is 64 symbols.
+  optional string locate_id = 47;
+
   reserved 33;
+}
+
+// Specifies pre-trade order allocation for single account.
+message AllocatedAccount
+{
+  // Allocated account id.
+  //
+  // Required: yes.
+  optional sint32 account_id = 1;
+
+  // Allocated quantity.
+  //
+  // Required: yes.
+  optional cqg.Decimal qty = 2;
+
+  // Specifies whether the allocated account is required
+  // and the order is rejected when this account fails validation checks.
+
+  // When a target allocated order for an allocated account fails risk check:
+  // - if is_required is set to true, the entire allocation order shall be rejected;
+  // - if is_required is set to false or omitted, the account shall be removed from the allocated account list and
+  //   the order size shall be proportionally decreased by the quantity specified for the removed account.
+  optional bool is_required = 3;
 }
 
 // MiFID algorithm ID type.
@@ -962,6 +1084,16 @@ enum MiFIDExecutionDecisionIdType
 // E.g NewOrder, but not NewOrder and CancelOrder.
 // It is required to perform a TradeSubscription before any order requests, the subscription is required
 // in order to receive order events.
+//
+// Prerequisites: the client must have certain entitlements to place new orders. See OrderEntitlementRequest.
+//
+// Limits:
+//
+// 1. The request rate is 300 orders per 10 seconds per session by default.
+// 2. A per-account limit is set to 10 order requests per second per session by default.
+//
+// Response: zero or more OrderStatus(-es) (depends on the order type and other parameters)
+// if there is TradeSubscription with SUBSCRIPTION_SCOPE_ORDERS, OrderRequestReject.
 message OrderRequest
 {
   // ID of a request that should be unique enough to match with possible OrderRequestReject.
@@ -991,6 +1123,9 @@ message OrderRequest
   // Activate suspended (parked) order.
   optional ActivateOrder activate_order = 5;
 
+  // Activate all suspended (parked) orders.
+  optional ActivateAllOrders activate_all_orders = 29;
+
   // Modify order's user attributes.
   optional user_attribute_2.ModifyUserAttributes modify_user_attributes = 6;
 
@@ -1013,12 +1148,12 @@ message OrderRequest
   optional FillCareOrder fill_care_order = 28;
 
   // Username of the user on whose behalf the order request is being sent.
-  // Must be a known username in CQG trade routing system,
+  // Must be a known username in the CQG trade routing system,
   // otherwise the order will be rejected.
   optional string on_behalf_of_user = 7;
 
   // Regulatory Algorithm ID for client algorithm associated with this order, if any.
-  // This field is applicable only for exchanges that use it, e.g. Eurex
+  // This field is applicable only for exchanges that use it, e.g., Eurex
   // (not currently used, remains in protocol for backward compatibility only).
   // TransactionStatus message echoes back the value from the latest order request
   optional uint32 client_regulatory_algorithm_id = 9;
@@ -1030,7 +1165,7 @@ message OrderRequest
   // The type of mifid_algorithm_id supplied. One of MiFIDAlgorithmIdType enum.
   optional uint32 mifid_algorithm_id_type = 16;
 
-  // True instructs server to send this order as Execution Within Firm=CLIENT/NORE
+  // True instructs the server to send this order as Execution Within Firm=CLIENT/NORE
   // rather than the user's server-side configured trader short code.
   optional bool override_execution_within_firm_with_nore = 17 [default = false];
 
@@ -1041,7 +1176,7 @@ message OrderRequest
   optional uint32 mifid_investment_decision_id_type = 19;
 
   // MiFID execution decision ID for this order, contents depend on mifid_execution_decision_id_type.
-  // Note: this field is used only by approved clients for absolute pass-through; orders from any other
+  // Note: This field is used only by approved clients for absolute pass-through; orders from any other
   // clients that use the field will be rejected. Use general-purpose field mifid_algorithm_id with
   // mifid_algorithm_id_type=1 (MIFID_ALGORITHM_ID_TYPE_EXTERNAL) when execution decision is made by
   // an algorithm with registered short code.
@@ -1071,41 +1206,48 @@ message NewOrder
   // Order to place.
   required Order order = 1;
 
-  // True if order should be suspended (parked) and wait a separate activate request or activation time.
+  // True if the order should be suspended (parked) and wait a separate activate request or activation time.
   optional bool suspend = 2;
 }
 
 // Modify order request, include only fields that are supposed to be modified.
 message ModifyOrder
 {
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after the last modification.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   required string order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 2;
 
   // This client order ID of the order to modify.
+  //
+  // Source: latest Order.cl_order_id received via a TradeSubscription with the order scope in the connection.
   required string orig_cl_order_id = 3;
 
-  // Client order ID of this modify request (will become new client order Id if modify is accepted).
+  // Client order ID of this modify request (will become new client order ID if modify is accepted).
   // Maximum allowed length is 64 bytes.
   required string cl_order_id = 4;
 
   // Client side time when a modify request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  //
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 5 [deprecated = true];
 
   // Client side time when a modify request was submitted (UTC).
   // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 18;
 
-  // Note: use qty field instead.
+  // Note: Use qty field instead.
   optional uint32 uint32_qty = 6 [deprecated = true];
 
-  // Note: use visible_qty field instead.
+  // Note: Use visible_qty field instead.
   optional uint32 uint32_visible_qty = 7 [deprecated = true];
 
-  // Note: use min_visible_qty field instead.
+  // Note: Use min_visible_qty field instead.
   optional uint32 uint32_min_visible_qty = 8 [deprecated = true];
 
   // Order size what the client wants the total size to become.
@@ -1123,8 +1265,7 @@ message ModifyOrder
   // What the client wants the stop price to become.
   optional sint64 scaled_stop_price = 10;
 
-  // What the client wants the activation time to become (UTC).
-  // Note: use activation_utc_timestamp field instead.
+  // Note: Use activation_utc_timestamp field instead.
   optional sint64 activation_utc_time = 11 [deprecated = true];
 
   // What the client wants the activation time to become (UTC).
@@ -1134,8 +1275,7 @@ message ModifyOrder
   // True if activation time should be removed.
   optional bool remove_activation_time = 12;
 
-  // What the client wants the suspension time to become (UTC).
-  // Note: use suspension_utc_timestamp field instead.
+  // Note: Use suspension_utc_timestamp field instead.
   optional sint64 suspension_utc_time = 13 [deprecated = true];
 
   // What the client wants the suspension time to become (UTC).
@@ -1152,20 +1292,41 @@ message ModifyOrder
   // What the client wants the order expiration date to become (see Order.good_thru_date).
   optional sint64 good_thru_date = 16;
 
-  // What the client wants the order expiration time to become (see Order.good_thru_utc_time).
-  // Note: use good_thru_utc_timestamp field instead.
+  // Note: Use good_thru_utc_timestamp field instead.
   optional sint64 good_thru_utc_time = 17 [deprecated = true];
 
   // What the client wants the order expiration time to become (see Order.good_thru_utc_timestamp).
-  // If specified by the user it's used instead of good_thru_utc_time field.
+  // If specified by the user, it's used instead of good_thru_utc_time field.
   optional google.protobuf.Timestamp good_thru_utc_timestamp = 21;
 
-  // List of order extra attributes, can be used to remove or modify existing or add new attributes.
+  // List of order extra attributes can be used to remove or modify existing or add new attributes.
   repeated shared_1.NamedValue extra_attributes = 26;
 
   // FIA Execution Source Code value of the operation.
   // See Order.execution_source_code
   optional string execution_source_code = 27;
+
+  // What the client wants the extended_side to become.
+  // Mutually exclusive with remove_extended_side.
+  optional uint32 extended_side = 28;
+
+  // True if client wants remove extended_side.
+  // Mutually exclusive with extended_side.
+  optional bool remove_extended_side = 29;
+
+  // What the client wants the locate_id to become.
+  // Mutually exclusive with remove_locate_id.
+  //
+  // Refer to the Order.locate_id field comment for additional details.
+  optional string locate_id = 30;
+
+  // True if client wants remove locate_id.
+  // Mutually exclusive with locate_id.
+  optional bool remove_locate_id = 31;
+
+  // List of allocated accounts.
+  // It must be specified to modify an allocation order.
+  repeated AllocatedAccount allocated_accounts = 32;
 
   reserved 22;
 }
@@ -1173,28 +1334,33 @@ message ModifyOrder
 // Cancel order request.
 message CancelOrder
 {
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after last modification.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   required string order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 2;
 
   // This client order ID of the order to cancel.
+  //
+  // Source: latest Order.cl_order_id received via a TradeSubscription with the order scope in the connection.
   required string orig_cl_order_id = 3;
 
   // Client order ID of this cancel request.
   // Maximum allowed length is 64 bytes.
   required string cl_order_id = 4;
 
-  // Client side time when a modify request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 5 [deprecated = true];
 
   // Client side time when a modify request was submitted (UTC).
-  // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
+  // If specified it's used instead of when_utc_time field (at least one of these fields must be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 6;
 
-  // List of order extra attributes, can be used to remove or modify existing or add new attributes.
+  // List of order extra attributes can be used to remove or modify existing or add new attributes.
   repeated shared_1.NamedValue extra_attributes = 7;
 }
 
@@ -1202,6 +1368,8 @@ message CancelOrder
 message AccountOrderFilter
 {
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id.
   required sint32 account_id = 1;
 
   // Specifies either all orders in the account or just orders in the
@@ -1213,10 +1381,13 @@ message AccountOrderFilter
   optional bool suspended = 3 [default = false];
 
   // Specifies whether only BUY orders or only SELL orders.
-  // This field is associated with Order.Side enum type.
+  //
+  // Source: order_side_2.OrderSide.
   optional uint32 side = 4;
 
   // Use only orders of specified contract.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 5;
 
   // Specifies whether only order(s) expiring during the
@@ -1225,14 +1396,15 @@ message AccountOrderFilter
 }
 
 // Cancel all orders request.
+//
+// Response: OrderRequestAck.
 message CancelAllOrders
 {
-  // Client side time when a modify request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 1 [deprecated = true];
 
   // Client side time when a modify request was submitted (UTC).
-  // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
+  // If specified it's used instead of when_utc_time field (at least one of these fields must be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 4;
 
   // Client order ID of this cancel request.
@@ -1244,24 +1416,44 @@ message CancelAllOrders
   repeated AccountOrderFilter account_order_filters = 3;
 }
 
+// Activate all suspended (parked) orders request.
+message ActivateAllOrders
+{
+  // Client side time when this request was submitted (UTC).
+  optional google.protobuf.Timestamp when_utc_timestamp = 1;
+
+  // Specifies an account and what orders to activate in the account.
+  // All orders that meet the criteria (account, mine, suspended etc.) will be activated.
+  // At least one AccountOrderFilter should be present.
+  repeated AccountOrderFilter account_order_filters = 2;
+
+  // FIA Execution Source Code value of the operation.
+  // See Order.execution_source_code.
+  optional string execution_source_code = 3;
+}
+
 // Activate suspended (parked) order request.
 message ActivateOrder
 {
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after last modification.
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   required string order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 2;
 
   // This client order ID of the order to activate.
+  //
+  // Source: latest Order.cl_order_id received via a TradeSubscription with the order scope in the connection.
   required string orig_cl_order_id = 3;
 
-  // Client order ID of this activation request (will become new client order Id if activation is accepted).
+  // Client order ID of this activation request (will become new client order ID if activation is accepted).
   // Maximum allowed length is 64 bytes.
   required string cl_order_id = 4;
 
-  // Client side time when a modify request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 5 [deprecated = true];
 
   // Client side time when a modify request was submitted (UTC).
@@ -1296,11 +1488,11 @@ message CompoundOrder
   // Type of the compound order.
   enum Type
   {
-    // Order Places Order.
+    // Order Places Order (OPO).
     // [Partial] fill of the first entry triggers [partial] placement of all other orders.
     TYPE_OPO = 1;
 
-    // Order Cancels Order. This type allows several compound order entires.
+    // Order Cancels Order (OCO). This type allows several compound order entries.
     // [Partial] fill of any order triggers [partial] canceling of all other orders.
     TYPE_OCO = 2;
 
@@ -1315,7 +1507,7 @@ message CompoundOrder
   // Maximum allowed length is 64 bytes.
   required string cl_compound_id = 2;
 
-  // List of entires.
+  // List of entries.
   repeated CompoundOrderEntry compound_order_entries = 3;
 
   // Example of usage for next parameters:
@@ -1325,11 +1517,11 @@ message CompoundOrder
   // will be sold and stop sell order would be cancelled. If the prices moves down to $45, sell limit order is
   // cancelled and sell stop limit order becomes sell limit order at $30.
 
-  // Offset in ticks from fill price (variable ticks size is supported). New order price will be
+  // Offset in ticks from fill price (variable ticks size is supported). The new order price will be
   // calculated as (fill price + offset) for buy master orders and (price - offset) for sell master orders.
   optional sint32 profit_tick_offset = 4;
 
-  // Offset in ticks from fill price (variable ticks size is supported). New order price will be
+  // Offset in ticks from fill price (variable ticks size is supported). The new order price will be
   // calculated as (fill price - offset) for buy master orders and (price + offset) for sell master orders.
   optional sint32 loss_tick_offset = 5;
 
@@ -1338,20 +1530,25 @@ message CompoundOrder
   optional sint32 stop_limit_tick_offset = 6;
 
   // Treat compound order as server-side bracket.
+  // Partially filled and/or modified orders cannot be used to create a bracket.
   optional bool is_bracket = 7;
 }
 
 // Use existing order.
 message UseOrder
 {
-  // Order id of existing order assigned by server after last modification.
+  // Order ID of existing order assigned by server after last modification.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   required string order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 2;
 }
 
-// Entry of a compound order. Only one of optional fields has to be specified.
+// Entry of a compound order. Only one of the optional fields has to be specified.
 message CompoundOrderEntry
 {
   // Regular order entry.
@@ -1367,29 +1564,33 @@ message CompoundOrderEntry
 // Suspend (park) order request.
 message SuspendOrder
 {
-  // Order id assigned by server after last modification.
+  // Order ID assigned by server after the last modification.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   required string order_id = 1;
 
   // ID of the order's account.
+  //
+  // Source: trading_account_2.Account.account_id, order_2.OrderStatus.account_id, order_2.Order.account_id.
   required sint32 account_id = 2;
 
   // This client order ID of the order to suspend (park).
+  //
+  // Source: latest Order.cl_order_id received via a TradeSubscription with the order scope in the connection.
   required string orig_cl_order_id = 3;
 
-  // Client order ID of this suspension request (will become new client order Id if suspension is accepted).
+  // Client order ID of this suspension request (will become new client order ID if suspension is accepted).
   // Maximum allowed length is 64 bytes.
   required string cl_order_id = 4;
 
-  // Client side time when a modify request was submitted (UTC).
-  // Note: use when_utc_timestamp field instead.
+  // Note: Use when_utc_timestamp field instead.
   optional sint64 when_utc_time = 5 [deprecated = true];
 
   // Client side time when a modify request was submitted (UTC).
   // If specified it's used instead of when_utc_time field (at least one of these fields has to be specified).
   optional google.protobuf.Timestamp when_utc_timestamp = 7;
 
-  // Time when the suspended (parked) order should automatically activate (UTC).
-  // Note: use activation_utc_timestamp field instead.
+  // Note: Use activation_utc_timestamp field instead.
   optional sint64 activation_utc_time = 6 [deprecated = true];
 
   // Time when the suspended (parked) order should automatically activate (UTC).
@@ -1397,17 +1598,21 @@ message SuspendOrder
   // If neither this nor activation_utc_time field is specified, order must be activated by ActivateOrder request
   optional google.protobuf.Timestamp activation_utc_timestamp = 8;
 
-  // List of order extra attributes, can be used to remove or modify existing or add new attributes.
+  // List of order extra attributes that can be used to remove or modify existing or add new attributes.
   repeated shared_1.NamedValue extra_attributes = 9;
 }
 
 // Specify account and its positions.
 message AccountPositionFilter
 {
-  // Id of an account.
+  // ID of an account.
+  //
+  // Source: trading_account_2.Account.account_id.
   required sint32 account_id = 1;
 
-  // Server side contract id.
+  // Server side contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   optional uint32 contract_id = 2;
 
   // Specifies whether only short (true) or only long (false) positions should be selected.
@@ -1424,6 +1629,8 @@ message AccountPositionFilter
 }
 
 // Liquidate all open positions.
+//
+// Response: OrderRequestAck.
 message LiquidateAll
 {
   // Accounts and positions to liquidate.
@@ -1443,10 +1650,20 @@ message LiquidateAll
 }
 
 // Cancel all orders (including parked) and liquidate all open positions.
+//
+// Response: OrderRequestAck, GoFlatStatus.
 message GoFlat
 {
-  // Id of an account. At least one should be specified, otherwise ServerMsg.OrderRequestReject is sent.
+  // ID of an account. At least one should be specified, otherwise ServerMsg.OrderRequestReject is sent.
+  //
+  // Source: trading_account_2.Account.account_id.
   repeated sint32 account_ids = 1;
+
+  // Optional filter specifying contract IDs.
+  // Used to liquidate positions and cancel any orders that could affect those positions.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id, Order.contract_id, trade_routing_2.PositionStatus.contract_id.
+  repeated uint32 contract_ids = 5;
 
   // Client side time when this request was submitted (UTC).
   required google.protobuf.Timestamp when_utc_timestamp = 2;
@@ -1463,12 +1680,16 @@ message GoFlat
 }
 
 // Per-account result of GoFlat request execution.
+//
+// Request: GoFlat.
 message GoFlatStatus
 {
   // ID of the order request this status corresponds to.
   optional uint32 request_id = 1;
 
-  // Account ID in CQG trade routing system.
+  // Account ID in the CQG trade routing system.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 2;
 
   // Status of GoFlat request execution.
@@ -1498,23 +1719,33 @@ message GoFlatStatus
 }
 
 // Request of order entitlements.
+//
+// Limits: The number of simultaneous requests in processing is 100 per session by default.
+//
+// Response: OrderEntitlementReport.
 message OrderEntitlementRequest
 {
-  // Server side contract id.
+  // Server side contract ID.
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
   required uint32 contract_id = 1;
 
-  // Account ID in CQG trade routing system.
+  // Account ID in the CQG trade routing system.
+  //
+  // Source: trading_account_2.Account.account_id.
   required sint32 account_id = 2;
 }
 
 // Report with order entitlements.
+//
+// Request: OrderEntitlementRequest.
 message OrderEntitlementReport
 {
   // Set of order entitlements.
   repeated OrderEntitlement order_entitlements = 1;
 }
 
-// Entitlements for order.
+// Entitlements for the order.
 // For future compatibility unknown order types/durations/execution instructions should be ignored.
 message OrderEntitlement
 {
@@ -1553,7 +1784,7 @@ message OrderEntitlement
 // Arrangement (APA) and wholesale orders.
 // Transaction type is chosen by specifying corresponding execution instruction
 // (see Order.ExecInstruction). Note that some transaction types have various
-// exchange specific custom parameters (e.g. see Order.extra_attribute,
+// exchange specific custom parameters (e.g., see Order.extra_attribute,
 // SideAllocation.extra_attributes and ApproveOrder.extra_attributes).
 // All these transaction types are referred to as "cross orders" within the
 // protocol for simplicity.
@@ -1561,21 +1792,22 @@ message OrderEntitlement
 // Note that exchanges may support LegAllocation as independent children of a
 // cross order. This is used when each leg is an independent trade, so submitting the
 // cross order on a recognized strategy symbol is not possible. In this case, the
-// cross order symbol is a exchange-specific placeholder agreed between client and server
+// cross order symbol is an exchange-specific placeholder agreed between the client and the server
 // rather than a tradable symbol.
 //
 // Possible scenarios:
-// 1) Dual-sided submission (no match process)
+//
+// 1. Dual-sided submission (no match process)
 //    Initiator submits a cross order and specifies all participants involved
 //    on buy and sell sides of the order; approve from the participants may be
 //    required for some exchanges.
 //    Two or more side allocations are provided for this type of cross order.
-// 2) Single-sided submission
+// 2. Single-sided submission
 //    Each participant submits its own side (buy or sell) of a cross order.
 //    Matching could be done with an associated identifier (see transaction_id
 //    field) or with an approve request.
 //    One side allocation is provided for this type of cross order.
-// 3) Approved Publication Arrangement (APA)
+// 3. Approved Publication Arrangement (APA)
 //    Allows users to publish trade reports in all instruments subject to the
 //    OTC publication requirement.
 //    No side allocations are provided for this type of cross order.
@@ -1604,19 +1836,23 @@ message SideAllocation
   optional sint64 side_id = 1 [jstype = JS_STRING];
 
   // Either this or external_account field must be specified.
+  //
+  // Source: trading_account_2.Account.account_id.
   optional sint32 account_id = 2;
 
   // Either this or account_id field must be specified.
   optional ExternalAccount external_account = 3;
 
-  // Allocation size, is only used for some particular scenarios
+  // Allocation size is only used for some particular scenarios
   // (like strategies on options for Euronext), in regular scenarios
   // the attribute is omitted.
   optional cqg.Decimal qty = 4;
 
   // Allocation side.
-  // This field is associated with Order.Side enum type.
-  // It is a required field.
+  //
+  // Source: order_side_2.OrderSide.
+  //
+  // Required: yes.
   optional uint32 side = 5;
 
   // List of side allocation extra attributes.
@@ -1626,34 +1862,38 @@ message SideAllocation
 // Leg allocation of the cross order
 message LegAllocation
 {
-  // Server side contract Id of the leg (see ContractMetadata message).
-  // It is a required field.
+  // Server side contract ID of the leg (see ContractMetadata message).
+  //
+  // Source: metadata_2.ContractMetadata.contract_id.
+  //
+  // Required: yes.
   optional uint32 contract_id = 1;
 
   // Size of the leg.
   optional cqg.Decimal qty = 2;
 
   // Price of the leg (in correct format).
-  // It is a required field.
+  //
+  // Required: yes.
   optional double price = 3;
 
-  // Side of the leg, for exchanges that support LegAllocation as independent
+  // Side of the leg for exchanges that support LegAllocation as independent
   // child of CrossOrderParameters rather than child of SideAllocation.
-  // This field is associated with Order.Side enum type.
+  //
+  // Source: order_side_2.OrderSide.
   optional uint32 side = 4;
 
-  // Identifier of the leg allocation record, this field is generated by server.
-  // Client may require to set this field to modify/approve existing leg allocation.
+  // Identifier of the leg allocation record, this field is generated by the server.
+  // The client may require to set this field to modify/approve existing leg allocation.
   optional sint64 leg_alloc_id = 5;
 
   // Identifier assigned to a trade by a matching system.
-  // This field is only sent from server to client.
-  // Check if the field is supported for specific execution system.
+  // This field is only sent from the server to the client.
+  // Check if the field is supported for the specific execution system.
   optional string trade_match_id = 6;
 }
 
-// Account related information that is specific for the exchange and/or the 
-// brokerage.
+// Account related information that is specific to the exchange and/or the brokerage.
 message ExternalAccount
 {
   // Unique identifier of account within the exchange's Member to place order
@@ -1679,12 +1919,16 @@ message ExternalAccount
 // See CrossOrderParameters message for details.
 message ApproveOrder
 {
-  // Order id assigned by server after last modification.
-  // It is a required field.
+  // Order ID assigned by server after the last modification.
+  //
+  // Required: yes.
   optional string order_id = 1;
 
   // ID of the order's account.
-  // It is a required field.
+  //
+  // Source: trading_account_2.Account.account_id.
+  //
+  // Required: yes.
   optional sint32 account_id = 2;
 
   enum Action
@@ -1701,12 +1945,14 @@ message ApproveOrder
   optional uint32 action = 3;
 
   // Client side time when an approve order request was submitted (UTC).
-  // It is a required field.
+  //
+  // Required: yes.
   optional google.protobuf.Timestamp when_utc_timestamp = 4;
 
   // The contra is expected to provide its own side of the cross order in this
   // field.
-  // It is a required field.
+  //
+  // Required: yes.
   optional SideAllocation side_allocation = 5;
 
   // List of extra attributes.
@@ -1714,37 +1960,45 @@ message ApproveOrder
 }
 
 // Fill specific care order.
-// This message is sent in order to fill care order without sending it to
-// exchange.
+// This message is sent in order to fill the care order without sending it to the exchange.
 message FillCareOrder
 {
   // Execution ID of the fill.
-  // It is a required field.
+  //
+  // Required: yes.
   optional string exec_id = 1;
 
-  // Unique id used to identify filled order.
+  // Unique ID used to identify the filled order.
   optional string fill_care_order_request_id = 2;
 
   // Price for the fill in correct price format.
-  // It is a required field.
+  //
+  // Required: yes.
   optional double fill_price = 3;
 
   // Quantity to fill for the order.
-  // It is a required field.
+  //
+  // Required: yes.
   optional cqg.Decimal fill_qty = 4;
 
-  // Order id being filled. See OrderStatus.order_id.
-  // It is a required field.
+  // Order ID being filled.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
+  //
+  // Required: yes.
   optional string order_id = 5;
 
   // ID of the order's account.
-  // It is a required field.
+  //
+  // Source: trading_account_2.Account.account_id.
+  //
+  // Required: yes.
   optional sint32 account_id = 6;
 
-  // Holds information about fill parameters of spread legs.
+  // Holds information about the fill parameters of spread legs.
   repeated FillCareOrderLeg order_legs = 7;
 
-  // Holds information about parameters of opposite-side fill.
+  // Holds information about the parameters of the opposite-side fill.
   optional FillCareOppositeSide opposite_side = 8;
 }
 
@@ -1752,66 +2006,215 @@ message FillCareOrder
 message FillCareOrderLeg
 {
   // Execution ID of the leg fill.
-  // It is a required field.
+  //
+  // Required: yes.
   optional string leg_exec_id = 1;
 
-  // Note: use node_path instead.
-  optional uint32 node_index = 2 [deprecated = true];
- 
   // Path in the tree of the strategy from the root to the leg node.
   // The format is described in the header of strategy_definition_2.StrategyDefinition message.
   optional string node_path = 5;
 
   // Price for the leg fill in correct price format.
-  // It is a required field.
+  //
+  // Required: yes.
   optional double fill_price = 3;
 
   // Quantity for the leg fill.
-  // It is a required field.
+  //
+  // Required: yes.
   optional cqg.Decimal fill_qty = 4;
+
+  reserved 2;
 }
 
 // Provides parameters of opposite-side fill during FillCareOrder.
 message FillCareOppositeSide
 {
   // Execution ID of opposite-side fill.
-  // It is a required field.
+  //
+  // Required: yes.
   optional string exec_id = 1;
 
   // ID of opposite-side care order to fill,
-  // Can be ommitted if create_new_order=true.
+  // Can be omitted if create_new_order=true.
+  //
+  // Source: latest OrderStatus.order_id received via a TradeSubscription with the order scope in the connection.
   optional string order_id = 2;
 
-  // Instruction to create a new order for opposite-side fill.
+  // Instruction to create a new order for the opposite-side fill.
   optional bool create_new_order = 3;
 
   // ID of the opposite-side fill's account.
-  // It is a required field.
+  //
+  // Required: yes.
   optional sint32 account_id = 4;
 
-  // Holds information about fill parameters of spread legs.
+  // Holds information about the fill parameters of spread legs.
   repeated FillCareOrderLeg order_legs = 5;
 }
 
 // Allows to get an order status with all transactions.
-// Works for current day and historical orders, with
-// the exception of unfilled leg orders of 
-// non-failed synthetic strategy orders.
+// Works for current day and historical orders, with the exception of unfilled
+// leg orders of non-failed synthetic strategy orders.
+//
+// Limits: The request rate is 5 per 5 seconds per session by default.
+//
+// Response: OrderStatusReport.
 message OrderStatusRequest
 {
-  // Chain order id from an order status.
-  // See OrderStatus.chain_order_id.
-  // It is a required field.
-  optional string chain_order_id = 1;
+  // Order id from an order status. Note: it can be any order id within the order chain.
+  //
+  // Source: OrderStatus.order_id.
+  //
+  // Required: yes.
+  optional string order_id = 1;
 
   // ID of the order's account.
-  // It is a required field.
+  //
+  // Source: trading_account_2.Account.account_id.
+  //
+  // Required: yes.
   optional sint32 account_id = 2;
 }
 
 // Report with requested information in OrderStatusRequest
+//
+// Request: OrderStatusRequest.
 message OrderStatusReport
 {
   // Order status with all transactions, if found.
   optional OrderStatus order_status = 1;
+}
+
+// Allows to allocate order fills for allocation order.
+// As a result new allocated orders with fills will be created on allocated accounts.
+// Allocation order(s) will receive transaction with 'FILLS_ALLOCATION' status and
+// reference to id of allocated orders in 'text_message' field.
+// Allocated orders will refer to allocation order id by Order.extra_attributes["AllocationOrderID"] field.
+//
+// Limits: The request rate is limited, 10 allocation requests per 5 seconds by default.
+//
+// Response: AllocationReport.
+message AllocationRequest
+{
+  // Unique ID of allocation.
+  // Up to 24 characters.
+  // Client is responsible for uniqueness of this identifier to avoid conflicts with other allocations of a trader.
+  //
+  // Required: yes.
+  optional string allocation_id = 1;
+
+  // Allocation orders whose fills should be involved to the allocation.
+  // Currently the only order is supported.
+  // Note: if allocation request doesn't contain allocation_orders or contains more than one allocation order
+  // it leads to AllocationReport with error.
+  repeated AllocationOrderRef allocation_order_refs = 2;
+}
+
+// Reference to an allocation order whose fills must be allocated.
+message AllocationOrderRef
+{
+  // Id of an account that was used to place an order.
+  //
+  // Required: yes.
+  optional sint32 account_id = 1;
+
+  // Order ID assigned by server.
+  //
+  // Required: yes.
+  optional string order_id = 2;
+}
+
+// Report with results of allocation.
+//
+// Request: AllocationRequest.
+message AllocationReport
+{
+  enum StatusCode
+  {
+    //// success codes
+
+    // Allocation has been successfully processed.
+    STATUS_CODE_SUCCESS = 0;
+
+    /// failure codes (100+)
+
+    // Allocation has failed.
+    STATUS_CODE_FAILURE = 101;
+
+    // The request rate limit has been violated.
+    STATUS_CODE_REQUEST_RATE_LIMIT_VIOLATION = 102;
+  }
+
+  // ID of corresponding allocation request.
+  //
+  // Required: yes.
+  optional string allocation_id = 1;
+
+  // Status code of the allocation request.
+  //
+  // Required: yes.
+  optional StatusCode status_code = 2;
+
+  // Optional details.
+  optional shared_1.Text details = 3;
+
+  // Timestamp of operation.
+  optional google.protobuf.Timestamp when = 4;
+}
+
+// Managed order Leg.
+// Links an executing order leg to a managed order.
+message ManagedOrderLeg
+{
+  // Path in the tree of the executing order's strategy from the root to the leg node (see ManagedOrderLink).
+  // The format is described in the header of strategy_definition_2.StrategyDefinition message.
+  // It is a required field.
+  optional string node_path = 1;
+
+  // Account ID of the managed order.
+  // It is a required field.
+  optional sint32 account_id = 2;
+
+  // Order ID assigned by server to originally placed managed order.
+  // It stays the same regardless of modification requests.
+  // It is a required field.
+  optional string managed_chain_order_id = 3;
+}
+
+// Executing order.
+// Links a managed order to an executing order leg.
+message ExecutingOrder
+{
+  // Path in the tree of the executing order's strategy from the root to the leg node (see ManagedOrderLink).
+  // The format is described in the header of strategy_definition_2.StrategyDefinition message.
+  // It is a required field.
+  optional string node_path = 1;
+
+  // Account ID of the executing order
+  // It is a required field.
+  optional sint32 account_id = 2;
+
+  // Order ID assigned by server to originally placed executing order.
+  // It stays the same regardless of modification requests.
+  // It is a required field.
+  optional string executing_chain_order_id = 3;
+}
+
+// Managed order link.
+// Links an executing order to a managed order on per-leg basis.
+// Outright orders are treated as single leg strategy orders for this purpose,
+// i.e. have one leg with node_path "/1".
+message ManagedOrderLink
+{
+  // When client sends to server (while placing an order), it establishes the linkage using this field.
+  // Only allowed when placing an executing order, to link its legs to managed orders.
+  // When server sends to client, it reports this order's linkage.
+  repeated ManagedOrderLeg managed_order_legs = 1;
+
+  // Provided from server to client to report linkage of this managed order to executing order legs.
+  // Note that a single managed order may have several executing orders, each executing some
+  // of the managed order's total quantity.
+  // Not allowed when placing managed order.
+  repeated ExecutingOrder executing_orders = 2;
 }
